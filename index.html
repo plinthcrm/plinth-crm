@@ -3370,7 +3370,7 @@
     {k:"area",t:"المساحة"},{k:"location",t:"المكان/المدينة"},{k:"district",t:"اسم المنطقة"},{k:"compound",t:"الكمباوند"},
     {k:"value",t:"القيمة"},{k:"currency",t:"العملة"},{k:"owner",t:"المسؤول"},{k:"status",t:"الحالة"},
     {k:"driveLink",t:"لينك Drive"},{k:"painPoints",t:"Pain Points"},{k:"ourPlus",t:"ميزتنا"},
-    {k:"nextFollowUp",t:"تاريخ المتابعة"},{k:"note",t:"ملاحظة أولى"},{k:"extId",t:"معرّف خارجي (منع التكرار)"}];
+    {k:"nextFollowUp",t:"تاريخ المتابعة"},{k:"quality",t:"التقييم (interested / potential…)"},{k:"note",t:"ملاحظة أولى"},{k:"extId",t:"معرّف خارجي (منع التكرار)"}];
   const GUESS={name:["full_name","full name","العميل","client","اسم العميل"],phone:["phone","تليفون","جوال","موبايل","mobile","tel"],
     verified:["verified","متأكد","مؤكد","موثق"],email:["email","mail","ايميل","إيميل","بريد"],
     receivedDate:["created_time","created","received","تاريخ الارسال","تاريخ الإرسال","submitted","تاريخ"],receivedTime:["توقيت","الساعة"],
@@ -3380,7 +3380,7 @@
     compound:["compound","كمباوند","كومباوند"],value:["value","قيمة","amount","budget","ميزانية","price","سعر"],
     currency:["currency","عملة"],owner:["owner","مسؤول","sales","المندوب"],status:["status","حالة","stage","مرحلة"],
     driveLink:["drive","رابط","ملفات"],painPoints:["pain","مشاكل","احتياجات","needs"],ourPlus:["plus","ميزة","لماذا"],
-    nextFollowUp:["follow","متابعة","next"],note:["note","ملاحظ","comment","remarks"],
+    nextFollowUp:["follow","متابعة","next"],quality:["quality","تقييم","جودة"],note:["note","ملاحظ","comment","remarks"],
     extId:["lead id","lead_id"]};
   // exact-header Meta map (Facebook/Instagram lead export)
   const META_MAP={full_name:"name",phone_number:"phone",phone_number_verified:"verified",email:"email",
@@ -3489,6 +3489,7 @@
       value:String(get(row,"value")).replace(/[^\d.]/g,""),currency:(get(row,"currency").toUpperCase().match(/EGP|SAR|USD/)||["EGP"])[0],
       owner:get(row,"owner"),status:matchStatus(get(row,"status")),driveLink:get(row,"driveLink"),
       painPoints:get(row,"painPoints"),ourPlus:get(row,"ourPlus"),nextFollowUp:get(row,"nextFollowUp")||null};
+    {const qv=get(row,"quality").toLowerCase(),qt=[];if(/opportunity|فرصة/.test(qv))qt.push("opportunity");if(/potential|محتمل/.test(qv))qt.push("potential");if(/interested|مهتم/.test(qv)&&!/not[ _]?interested|غير مهتم/.test(qv))qt.push("interested");if(qt.length){lead.qualityTags=qt;lead.quality=qPrimary(qt);}}
     const note=get(row,"note");if(note)lead.notes.push({id:uid(),ts:Date.now(),kind:"note",text:note});
     return{lead,campName:get(row,"campaignName"),plat};}
   let importPlan=null;
