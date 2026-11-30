@@ -2413,6 +2413,7 @@
     followup:["متابعة عامة","General follow-up"],
     won:["شكر + طلب ترشيح (عميل مُغلق ناجح)","Thanks + ask for referral (won)"]};
   const wa={id:null,kind:"",auto:"",lang:"auto",name:"",mats:new Set(),days:5,log:true,txt:"",edited:false};
+  window.wa=wa; // inline onchange/oninput handlers (log checkbox, days, text) تشتغل في الـ global scope
   function waDetect(l){
     const st=normStatus(l.status),notes=(l.notes||[]).slice().sort((a,b)=>b.ts-a.ts);
     const last=notes.find(n=>!/^\[/.test(String(n.text||"")))||notes[0],tx=last?String(last.text||""):"";
@@ -2617,7 +2618,7 @@
       if(qf&&!qHas(l,qf))return false;
       if(cf==="__none__"){if(l.campaignId)return false;}else if(cf&&l.campaignId!==cf)return false;
       if(rdFrom||gT){const dd=l.receivedDate||ymdLocal(l.createdAt);if(rdFrom&&dd<rdFrom)return false;if(gT&&dd>gT)return false;}
-      if(q&&!((l.name||"").toLowerCase().includes(q)||(l.phone||"").includes(q)||(l.compound||"").toLowerCase().includes(q)))return false;
+      if(q&&!((l.name||"").toLowerCase().includes(q)||(l.phone||"").includes(q)||(l.compound||"").toLowerCase().includes(q)||(l.extId||"").toLowerCase().includes(q)||(l.notes||[]).some(n=>String((n&&n.text)||"").toLowerCase().includes(q))))return false;
       return true;
     }).sort(leadSorter(sortK));
     const li=document.getElementById("leadsInfo");if(li)li.textContent=list.length+(isEn()?" clients":" عميل")+((rdFrom||gT)?(isEn()?" · from ":" · من ")+(rdFrom||"…")+(isEn()?" to ":" إلى ")+(gT||(isEn()?"today":"النهارده")):"");
@@ -2745,6 +2746,14 @@
     {const prev=id?leads.find(x=>x.id===id):null;
      if(!prev||normStatus(prev.status)!==normStatus(data.status))data.stageChangedAt=Date.now();
      else data.stageChangedAt=prev.stageChangedAt||prev.updatedAt||Date.now();}
+    {const prevL=id?leads.find(x=>x.id===id):null;
+     const changed=!prevL||dupKeys(prevL).join("|")!==dupKeys(data).join("|");
+     if(changed){const d=findDups(data,id);
+       if(d.strong.length||d.weak.length){
+         const msg=(d.strong.length?"⚠ العميل ده مكرر على الأغلب (نفس الرقم/الإيميل):\n"+d.strong.slice(0,5).map(dupLine).join("\n"):"")+
+           (d.weak.length?(d.strong.length?"\n\n":"")+"ℹ في عميل بنفس الاسم برقم مختلف:\n"+d.weak.slice(0,5).map(dupLine).join("\n"):"")+
+           "\n\nOK = احفظ برضه كعميل منفصل\nCancel = ارجع وافتح العميل الموجود (أو استخدم زر دمج)";
+         if(!confirm(msg)){const f=(d.strong[0]||d.weak[0]);toast("لم يتم الحفظ — العميل الموجود: "+(f.name||""));return;}}}}
     let target;
     if(id){
       const existing=leads.find(x=>x.id===id);
@@ -3338,6 +3347,19 @@
         ${owners.map(o=>{const m=scope.filter(l=>l.owner===o),w=m.filter(l=>l.status==="won").length,cn=m.filter(l=>l.status==="cancelled").length,cl=w+m.filter(l=>l.status==="lost").length;return `<tr class="drill-row" data-v="${esc(o)}" onclick="goDrill('owner',this.dataset.v)"><td style="font-weight:600">${esc(ownerLabel(o))}</td><td class="num">${m.length}</td><td class="num" style="color:var(--sage)">${w}</td><td class="num" style="color:var(--ink-soft)">${cn}</td><td class="num">${cl?Math.round(w/cl*100):0}%</td></tr>`;}).join("")}</tbody></table></div>`:""}`;
   }
 
+  // ---- كشف التكرار (v43): رقم / رقم ثاني / إيميل (قوي) + نفس الاسم (ضعيف) ----
+  const AR_DIG="٠١٢٣٤٥٦٧٨٩",FA_DIG="۰۱۲۳۴۵۶۷۸۹";
+  const dupPh=p=>{let x=String(p||"").replace(/[٠-٩]/g,c=>AR_DIG.indexOf(c)).replace(/[۰-۹]/g,c=>FA_DIG.indexOf(c)).replace(/\D/g,"");if(x.startsWith("00"))x=x.slice(2);return x.length>=9?x.slice(-10):"";};
+  const dupMail=e=>{e=String(e||"").trim().toLowerCase();return /^\S+@\S+\.\S+$/.test(e)?e:"";};
+  const dupName=n=>{n=String(n||"").toLowerCase().replace(/[ًٌٍَُِّْـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[^a-z0-9\u0600-\u06FF ]/g," ").replace(/\s+/g," ").trim();return n.split(" ").length>=2?n:"";};
+  function dupKeys(d){const k=[];[d.phone,d.phone2].forEach(p=>{const x=dupPh(p);if(x)k.push("p:"+x);});const m=dupMail(d.email);if(m)k.push("e:"+m);return k;}
+  // يرجّع العملاء الموجودين اللي بيتشابهوا مع d (بدون d نفسه)
+  function findDups(d,excludeId){const ks=new Set(dupKeys(d)),nm=dupName(d.name),strong=[],weak=[];
+    leads.forEach(l=>{if(l.id===excludeId)return;
+      if(dupKeys(l).some(k=>ks.has(k))){strong.push(l);}
+      else if(nm&&dupName(l.name)===nm){weak.push(l);}});
+    return{strong,weak};}
+  const dupLine=l=>"• "+(l.name||"—")+" — "+(l.phone||"بدون رقم")+" — "+(L(stById(l.status))||l.status||"")+(l.receivedDate?" — "+l.receivedDate:"");
   // ---- import excel ----
   const FIELDS=[
     {k:"name",t:"الاسم *"},{k:"phone",t:"التليفون"},{k:"verified",t:"الرقم Verified"},{k:"email",t:"الإيميل"},
@@ -3470,13 +3492,14 @@
     const note=get(row,"note");if(note)lead.notes.push({id:uid(),ts:Date.now(),kind:"note",text:note});
     return{lead,campName:get(row,"campaignName"),plat};}
   let importPlan=null;
-  const impPhone=p=>String(p||"").replace(/\D/g,"").slice(-10);
+  const impPhone=dupPh;
   // مرحلة 1: تحليل الملف وعرض النتيجة قبل الرفع (بدون ما نتخطى حاجة في صمت)
   async function doImport(){
     try{
       const map={};$$("#importBody select[data-fld]").forEach(s=>map[s.dataset.fld]=parseInt(s.value));
       const extMap=new Map(leads.filter(l=>l.extId).map(l=>[String(l.extId),l]));
-      const phMap=new Map();leads.forEach(l=>{const k=impPhone(l.phone);if(k.length>=9&&!phMap.has(k))phMap.set(k,l);});
+      const phMap=new Map();leads.forEach(l=>dupKeys(l).forEach(k=>{if(!phMap.has(k))phMap.set(k,l);}));
+      const fileSeen=new Map();
       const seenExt=new Set(),plan={map,news:[],dupId:[],noName:[],phoneDup:0};
       importRows.forEach((row,i)=>{
         const name=importGet(row,map,"name");
@@ -3486,20 +3509,24 @@
           if(extMap.has(ext)){plan.dupId.push({i,row,name,why:"ID موجود قبل كده عند: "+(extMap.get(ext).name||"—")});return;}
           if(seenExt.has(ext)){plan.dupId.push({i,row,name,why:"ID مكرر جوه الملف نفسه"});return;}
           seenExt.add(ext);}
-        const pk=impPhone(importGet(row,map,"phone")),pd=pk.length>=9&&phMap.has(pk);
-        if(pd)plan.phoneDup++;
-        plan.news.push({i,row,name,pd,pdName:pd?phMap.get(pk).name:""});});
+        const ks=dupKeys({phone:importGet(row,map,"phone"),email:importGet(row,map,"email")});
+        let hit=null,why="";
+        for(const k of ks){if(phMap.has(k)){hit=phMap.get(k);why="موجود في الـ CRM: "+(hit.name||"—")+(k[0]==="e"?" (نفس الإيميل)":" (نفس الرقم)");break;}
+          if(fileSeen.has(k)){hit=fileSeen.get(k);why="مكرر جوه الملف نفسه (صف "+(hit.i+2)+": "+hit.name+")";break;}}
+        const pd=!!hit;if(pd)plan.phoneDup++;
+        ks.forEach(k=>{if(!fileSeen.has(k))fileSeen.set(k,{i,name});});
+        plan.news.push({i,row,name,pd,pdName:pd?why:"",why:why});});
       const ids=importRows.map(r=>importGet(r,map,"extId")).filter(x=>/^\d{15,}$/.test(x));
       plan.precision=ids.length>=10&&ids.filter(x=>x.endsWith("0")).length/ids.length>0.4;
       importPlan=plan;
       const li=(arr,n)=>arr.slice(0,n).map(x=>`<div class="muted" style="font-size:12px;padding:2px 0">• ${esc(x.name||"(بدون اسم)")} — ${esc(x.why)} <span class="num">(صف ${x.i+2})</span></div>`).join("")+(arr.length>n?`<div class="muted" style="font-size:12px">… و ${arr.length-n} كمان (نزّل الملف تحت)</div>`:"");
       $("#importBody").innerHTML=`
         <div class="info-box" style="margin-bottom:10px"><div class="ib-l">نتيجة الفحص (لسه ما اترفعش حاجة)</div>
-          <div style="font-size:14px;line-height:1.9">✅ جداد هيترفعوا: <b class="num">${plan.news.length}</b><br>♻ مكرر بالـ ID: <b class="num">${plan.dupId.length}</b><br>⚠ بدون اسم: <b class="num">${plan.noName.length}</b><br>📞 من الجداد رقمهم موجود عندنا بالفعل: <b class="num">${plan.phoneDup}</b></div></div>
+          <div style="font-size:14px;line-height:1.9">✅ جداد هيترفعوا: <b class="num">${plan.news.length}</b><br>♻ مكرر بالـ ID: <b class="num">${plan.dupId.length}</b><br>⚠ بدون اسم: <b class="num">${plan.noName.length}</b><br>📞 مكرر برقم/إيميل (موجود عندنا أو متكرر في الملف): <b class="num">${plan.phoneDup}</b></div></div>
         ${plan.precision?`<div class="info-box gold-box" style="border-color:var(--gold);margin-bottom:10px"><div class="ib-l" style="color:#8A6D3B">⚠ الـ IDs شكلها اتقصّت</div><div style="font-size:12.5px">أغلب الـ IDs بتنتهي بصفر — ده بيحصل لما الملف يتفتح ويتحفظ من Excel (بيقصّ الأرقام الطويلة). ده بيخلي التكرار يتحدد غلط. الأفضل ترفع الـ CSV الأصلي من فيسبوك زي ما نزل من غير ما تفتحه في Excel.</div></div>`:""}
         ${plan.dupId.length?`<div style="margin-bottom:10px"><div style="font-weight:600;font-size:13px">المكرر بالـ ID (هيتخطى):</div>${li(plan.dupId,12)}
           <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:6px;cursor:pointer"><input type="checkbox" id="impForce" style="width:auto;margin:0">استورد المكرر برضه (لو متأكد إنهم جداد)</label></div>`:""}
-        ${plan.phoneDup?`<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="impSkipPh" style="width:auto;margin:0">تخطّى الجداد اللي رقمهم موجود بالفعل (${plan.phoneDup})</label>`:""}
+        ${plan.phoneDup?`<div style="margin-bottom:10px"><div style="font-weight:600;font-size:13px">مشتبه تكرارهم (حتى لو الاسم مختلف):</div>${li(plan.news.filter(x=>x.pd).map(x=>({name:x.name,why:x.pdName,i:x.i})),10)}<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:6px;cursor:pointer"><input type="checkbox" id="impSkipPh" checked style="width:auto;margin:0">تخطّى المكررين (${plan.phoneDup}) — موصى به</label></div>`:""}
         ${plan.noName.length?`<div style="margin-bottom:10px"><div style="font-weight:600;font-size:13px">صفوف بدون اسم (هتتخطى):</div>${li(plan.noName,5)}</div>`:""}
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-primary" id="impGo" style="flex:1">رفع الجداد</button>
