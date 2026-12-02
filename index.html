@@ -522,6 +522,7 @@
       <select class="filter" id="statusFilter"></select>
       <select class="filter" id="qualityFilter"></select>
       <select class="filter" id="budgetFilter"></select>
+      <select class="filter" id="projFilter"></select>
       <select class="filter" id="ownerFilter"></select>
       <select class="filter" id="sourceFilter"></select>
     </div>
@@ -1929,7 +1930,7 @@
     const shown=kind==="tier"?(()=>{const z=TIERS.find(q=>q.k===val);return z?(isEn()?z.e:z.t):val;})():kind==="quality"?(qById(val)?L(qById(val)):val):kind==="camp"?campLabel(val):kind==="owner"?ownerLabel(val):val;
     drill={kind,val,label:String(kind==="tier"?(isEn()?"Re-engagement":"إعادة التواصل"):(t(DRILL_TITLE[kind])||"")).replace(/\s*\(.*\)$/,"")+": "+shown};
     quickFilter=null;
-    ["searchInput","statusFilter","ownerFilter","sourceFilter","qualityFilter","budgetFilter","campFilter","regDays","rgFrom","rgTo"].forEach(id=>{const e=document.getElementById(id);if(e)e.value="";});
+    ["searchInput","statusFilter","ownerFilter","sourceFilter","qualityFilter","budgetFilter","projFilter","campFilter","regDays","rgFrom","rgTo"].forEach(id=>{const e=document.getElementById(id);if(e)e.value="";});
     const htc=document.getElementById("hideTerminalCheck");if(htc)htc.checked=false;
     const lac=document.getElementById("lookalikeCheck");if(lac)lac.checked=false;
     $$('nav.tabs button').forEach(x=>x.classList.remove("active"));document.querySelector('nav.tabs button[data-tab="leads"]')?.classList.add("active");
@@ -2649,6 +2650,7 @@
       if(!passQuick(l))return false;
       if(!passDrill(l))return false;
       if(bf&&!passBudget(l,bf))return false;
+      {const pf=($("#projFilter")||{}).value||"";if(pf){const st=l.projectSubtype||"",ar=String(l.area||""),an=/^\d{3,4}$/.test(ar)?parseInt(ar,10):0;const hv=["فيلا","تاون هاوس","توين هاوس"].includes(st)||ar==="250–380"||ar==="380+"||an>250;if(pf==="__hv"?!hv:st!==pf)return false;}}
       // hide terminal (cancelled/lost) unless specifically filtered
       if(hideTerminal&&!sf&&!drill&&bf!=="budget_reason"&&TERMINAL.includes(l.status)&&l.status!=="won")return false;
       // lookalike pool
@@ -3839,14 +3841,14 @@
     if(b.dataset.tab==="leads"){
       // تصفير الفلاتر عند الدخول المباشر لتبويب العملاء (مش عبر KPI/quick filter)
       quickFilter=null;
-      $("#searchInput").value="";$("#statusFilter").value="";$("#ownerFilter").value="";$("#sourceFilter").value="";$("#qualityFilter").value="";const bfe=document.getElementById("budgetFilter");if(bfe)bfe.value="";["campFilter","regDays","rgFrom","rgTo"].forEach(i=>{const e=document.getElementById(i);if(e)e.value="";});drill=null;
+      $("#searchInput").value="";$("#statusFilter").value="";$("#ownerFilter").value="";$("#sourceFilter").value="";$("#qualityFilter").value="";if($("#projFilter"))$("#projFilter").value="";const bfe=document.getElementById("budgetFilter");if(bfe)bfe.value="";["campFilter","regDays","rgFrom","rgTo"].forEach(i=>{const e=document.getElementById(i);if(e)e.value="";});drill=null;
       const htc=document.getElementById("hideTerminalCheck");if(htc)htc.checked=true;
       const lac=document.getElementById("lookalikeCheck");if(lac)lac.checked=false;
       renderLeads();
     }
   });
   $("#addFab").onclick=()=>openForm();
-  $("#searchInput").oninput=renderLeads;$("#statusFilter").onchange=renderLeads;$("#ownerFilter").onchange=renderLeads;$("#sourceFilter").onchange=renderLeads;$("#qualityFilter").onchange=renderLeads;$("#budgetFilter").onchange=renderLeads;
+  $("#searchInput").oninput=renderLeads;$("#statusFilter").onchange=renderLeads;$("#ownerFilter").onchange=renderLeads;$("#sourceFilter").onchange=renderLeads;$("#qualityFilter").onchange=renderLeads;$("#budgetFilter").onchange=renderLeads;$("#projFilter").onchange=renderLeads;
   document.getElementById("hideTerminalCheck")?.addEventListener("change",renderLeads);
   document.getElementById("lookalikeCheck")?.addEventListener("change",e=>{
     // lookalike: uncheck hideTerminal to show won, and clear status filter
@@ -3896,6 +3898,7 @@
   $("#f-budgetFit").innerHTML=BUDGET_FIT.map(b=>`<option value="${b.k}">${L(b)}</option>`).join("");
   $("#qualityFilter").innerHTML='<option value="">'+t("allQuality")+'</option>'+QUALITY.map(q=>`<option value="${q.k}">${L(q)}</option>`).join("");
   $("#budgetFilter").innerHTML=budgetOptsHtml();
+  $("#projFilter").innerHTML=`<option value="">${X("كل أنواع المشاريع","All project types")}</option><option value="__hv">${X("⭐ عالي القيمة (فيلا/تاون/توين أو +250م²)","⭐ High-value (villa/town/twin or 250+ sqm)")}</option>`+[["فيلا","Villa"],["تاون هاوس","Townhouse"],["توين هاوس","Twin house"],["دوبلكس","Duplex"],["شقة","Apartment"]].map(p=>`<option value="${p[0]}">${X(p[0],p[1])}</option>`).join("");
   const kbBudgetEl=document.getElementById("kbBudget");if(kbBudgetEl){kbBudgetEl.innerHTML=budgetOptsHtml();kbBudgetEl.addEventListener("change",renderKanban);}
   $("#ownerFilter").innerHTML='<option value="">'+t("allOwners")+'</option>'+OWNERS.map(o=>`<option value="${esc(o)}">${esc(ownerLabel(o))}</option>`).join("");
   const kbOwnerEl=document.getElementById("kbOwner");
