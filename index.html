@@ -1561,6 +1561,7 @@
       if(!autoBackupChecked){autoBackupChecked=true;runAutoBackupIfDue();}
     },err=>{$("#loadingState").innerHTML='<div style="padding:30px">⚠ تعذّر الاتصال — تأكد من صلاحيات Firestore.</div>';});
     db.collection("campaigns").onSnapshot(snap=>{campaigns=snap.docs.map(d=>d.data());},()=>{});
+    metaStart();
     try{db.collection("settings").doc("analysis").get().then(d=>{if(d&&d.exists&&d.data().from&&/^\d{4}-\d{2}-\d{2}$/.test(d.data().from)){analysisFrom=d.data().from;try{localStorage.setItem("crm:analysisFrom",analysisFrom);}catch(e){}if(ready)renderAll();}}).catch(()=>{});}catch(e){}
     try{db.collection("settings").doc("materials").get().then(d=>{if(d&&d.exists&&Array.isArray(d.data().items)){MATS=d.data();try{localStorage.setItem("crm:materials",JSON.stringify(MATS));}catch(e){}}}).catch(()=>{});}catch(e){}
     if(isAdmin()) loadUsersTab();
@@ -1615,6 +1616,112 @@
     return l;
   }
 
+
+  /* ===== Meta Lead Ads integration (v47) ===== */
+  const WORKER_URL="https://plinth-meta-bridge.plinthandpartners.workers.dev";
+  const CAPI_MAP={new:"Lead",qualified:"QualifiedLead",site_visit:"QualifiedLead",pricing:"QualifiedLead",quoted:"Opportunity",negotiation:"Opportunity",won:"Converted",dead_pool:"Disqualified"};
+  let metaPending=[], metaFailed=0, metaBusy=false;
+  function metaTs(v){if(!v)return Date.now();if(typeof v==="object"&&v.toMillis)return v.toMillis();const n=Number(v);if(n>0)return n<1e12?n*1000:n;const d=Date.parse(v);return isNaN(d)?Date.now():d;}
+  async function capiSend(l,eventName){
+    try{
+      if(!currentUser||!(l.metaLeadgenId||l.phone))return false;
+      l.capiSent=l.capiSent||{};if(l.capiSent[eventName])return true;
+      const token=await firebase.auth().currentUser.getIdToken();
+      const body={event_name:eventName,leadgen_id:l.metaLeadgenId||undefined,phone:l.phone||undefined,email:l.email||undefined,crm_lead_id:l.id,stage:l.status};
+      if(eventName==="Converted"){const v=Number(l.value||0);if(v>0){body.value=v;body.currency=l.currency||"EGP";}}
+      const res=await fetch(WORKER_URL+"/capi",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
+      if(!res.ok)return false;
+      l.capiSent[eventName]=Date.now();
+      try{await db.collection("leads").doc(l.id).update({["capiSent."+eventName]:l.capiSent[eventName]});}catch(e){}
+      return true;
+    }catch(e){return false;}
+  }
+  function capiMaybe(l){
+    try{
+      if(!l||!(l.metaLeadgenId||l.phone))return;
+      if(Date.now()-(l.stageChangedAt||0)>20000)return;
+      const ev=CAPI_MAP[l.status];if(!ev)return;
+      if(l.capiSent&&l.capiSent[ev])return;
+      if(!l.metaLeadgenId&&!(l.capiSent&&Object.keys(l.capiSent).length))return; // غير ميتا: نبعت فقط لو متابَع قبل كده
+      capiSend(l,ev);
+    }catch(e){}
+  }
+  function metaAnswersNote(d){
+    const a=d.answers||{};const lines=Object.keys(a).map(k=>cleanText(k)+": "+(Array.isArray(a[k])?a[k].join("، "):a[k]));
+    let txt="📥 Meta Lead Ads"+(d.platform?" ("+String(d.platform).toUpperCase()+")":"")+(d.form_id?" · form "+d.form_id:"")+(d.is_organic?" · organic":"")+(lines.length?"\n"+lines.join("\n"):"");
+    return {id:uid(),ts:Date.now(),kind:"note",text:txt};
+  }
+  async function metaImportOne(doc){
+    const d=doc.data(), ref=doc.ref;
+    const ts=metaTs(d.created_time), dt=new Date(ts);
+    const recvDate=ymdLocal(ts), recvTime=String(dt.getHours()).padStart(2,"0")+":"+String(dt.getMinutes()).padStart(2,"0");
+    const cand={name:d.full_name||"",phone:d.phone||"",email:d.email||""};
+    const dup=(findDups(cand,null).strong||[])[0]||null;
+    const ans=Object.values(d.answers||{}).join(" ");
+    const sub=matchSubtype(ans);
+    const plat=String(d.platform||"").toLowerCase()==="ig"?"IG":"FB";
+    let campDoc=null;
+    if(d.campaign_id&&!campaigns.find(c=>String(c.id)===String(d.campaign_id)))campDoc={id:String(d.campaign_id),platform:plat,name:d.campaign_name||String(d.campaign_id)};
+    let crmId=null,merged=false;
+    await db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);
+      if(!snap.exists||snap.data().status!=="new")throw new Error("skip");
+      let lead;
+      if(dup){
+        merged=true;lead=JSON.parse(JSON.stringify(dup));
+        lead.notes=(lead.notes||[]).concat([metaAnswersNote(d)]);
+        if(!lead.metaLeadgenId){lead.metaLeadgenId=d.leadgen_id||doc.id;}
+        if(!lead.extId)lead.extId=d.leadgen_id||doc.id;
+        [["email",d.email],["adName",d.ad_name],["adsetName",d.adset_name],["campaignId",d.campaign_id?String(d.campaign_id):""],["platform",plat]].forEach(([k,v])=>{if(v&&!lead[k])lead[k]=v;});
+        if(!lead.phone&&d.phone)lead.phone=d.phone;
+        if(!lead.location&&d.city)lead.location=d.city;
+        if(sub&&!lead.projectSubtype)lead.projectSubtype=sub;
+        lead.updatedAt=Date.now();
+      }else{
+        lead={id:"m"+(d.leadgen_id||doc.id),createdAt:Date.now(),updatedAt:Date.now(),notes:[metaAnswersNote(d)],
+          extId:d.leadgen_id||doc.id,metaLeadgenId:d.leadgen_id||doc.id,name:d.full_name||d.phone||d.email||"Meta lead",
+          phone:d.phone||"",email:d.email||"",receivedDate:recvDate,receivedTime:recvTime,source:"campaign",
+          campaignId:d.campaign_id?String(d.campaign_id):"",platform:plat,adName:d.ad_name||"",adsetName:d.adset_name||"",
+          location:d.city||"",status:"new",stageChangedAt:Date.now()};
+        if(sub)lead.projectSubtype=sub;
+      }
+      crmId=lead.id;
+      tx.set(db.collection("leads").doc(lead.id),JSON.parse(JSON.stringify(lead)));
+      tx.update(ref,{status:"imported",crmLeadId:lead.id,importedAt:Date.now(),merged:!!merged});
+      doc.__lead=lead;
+    });
+    if(campDoc){try{await putCampaign(campDoc);}catch(e){}}
+    const lead=doc.__lead;
+    const i=leads.findIndex(x=>x.id===lead.id);if(i>=0)leads[i]=lead;else leads.unshift(lead);
+    logAudit(merged?"دمج ليد Meta":"استيراد ليد Meta",lead.id,lead.name,"Meta Lead Ads");
+    if(!merged)capiSend(lead,"Lead");
+  }
+  async function metaProcess(){
+    if(metaBusy||!ready||!isAdmin())return;metaBusy=true;
+    try{
+      const batch=metaPending.slice();metaFailed=0;
+      for(const doc of batch){
+        try{await metaImportOne(doc);}catch(e){if(!(e&&e.message==="skip"))metaFailed++;}
+      }
+    }finally{metaBusy=false;renderAll();}
+  }
+  function metaStart(){
+    if(!isAdmin())return;
+    db.collection("meta_leads_inbox").where("status","==","new").onSnapshot(snap=>{
+      metaPending=snap.docs;
+      if(ready)metaProcess();else{const w=setInterval(()=>{if(ready){clearInterval(w);metaProcess();}},500);}
+      try{renderMetaChip();}catch(e){}
+    },err=>{try{console.warn("meta inbox",err);}catch(e){}});
+  }
+  function renderMetaChip(){
+    const el=document.getElementById("metaChip");if(!el)return;
+    if(!isAdmin()){el.style.display="none";return;}
+    const n=metaPending.length;
+    el.style.display=(n||metaFailed)?"inline-flex":"none";
+    el.innerHTML=(isEn()?"📥 Meta inbox: ":"📥 وارد Meta: ")+n+(metaFailed?(" · ⚠ "+metaFailed):"")+` <button class="icon-btn" onclick="metaImportNow()">${isEn()?"Import now":"استورد الآن"}</button>`;
+  }
+  window.metaImportNow=()=>{metaProcess();};
+
   async function putLead(l){
     l.updatedAt=Date.now();
     const i=leads.findIndex(x=>x.id===l.id);
@@ -1635,6 +1742,7 @@
         logAudit(t("auditValueChange"),l.id,l.name,oldTxt+" ← "+newTxt);
       }
       logAudit(i>=0?t("auditEditData"):t("auditNewLead"), l.id, l.name, t("auditStatusLbl")+": "+L(stById(l.status)));
+      capiMaybe(l);
     }catch(e){toast((isEn()?"Cloud save failed — ":"تعذّر الحفظ على السحابة — ")+errAr(e));}
   }
   async function removeLead(id){
@@ -2623,7 +2731,8 @@
       <span style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-soft)">${en?"or from":"أو من"}<input type="date" id="rgFrom" style="width:auto;padding:6px 8px">${en?"to":"إلى"}<input type="date" id="rgTo" style="width:auto;padding:6px 8px"></span>
       <button class="icon-btn" data-rd="1">${en?"Today":"النهارده"}</button><button class="icon-btn" data-rd="7">7</button><button class="icon-btn" data-rd="14">14</button><button class="icon-btn" data-rd="30">30</button><button class="icon-btn" data-rd="">✕</button>
       <select class="filter" id="sortSel" title="${en?"Sort":"ترتيب"}">${sortOpts.map(o=>`<option value="${o[0]}">↕ ${en?o[2]:o[1]}</option>`).join("")}</select>
-      <span id="leadsInfo" class="muted num" style="font-size:12.5px"></span>`;
+      <span id="metaChip" class="chip" style="display:none;background:#E7F0FB;color:#1F5FA8;gap:6px;align-items:center"></span><span id="leadsInfo" class="muted num" style="font-size:12.5px"></span>`;
+    try{renderMetaChip();}catch(e){}
     document.getElementById("campFilter").value=keep.c;document.getElementById("regDays").value=keep.d;document.getElementById("rgFrom").value=keep.f;document.getElementById("rgTo").value=keep.t;
     document.getElementById("rgFrom").onchange=renderLeads;document.getElementById("rgTo").onchange=renderLeads;document.getElementById("sortSel").value=keep.s;
     document.getElementById("campFilter").onchange=renderLeads;document.getElementById("sortSel").onchange=renderLeads;document.getElementById("regDays").oninput=renderLeads;
@@ -2671,7 +2780,7 @@
       const ov=stageOverdue(l);
       return `<div class="lead" style="border-inline-start-color:${s.c}" onclick="openDetail('${l.id}')">
         <div class="l-top"><div><div class="l-name">${esc(l.name)}</div>
-          <div class="l-meta">${l.phone?`<span>📞 ${esc(l.phone)}${l.phoneVerified?' ✓':''}</span>`:""}${l.email?`<span>✉</span>`:""}${src?`<span>${src.i} ${esc(L(src))}</span>`:""}${l.compound?`<span>🏛 ${esc(l.compound)}</span>`:""}</div></div>
+          <div class="l-meta">${l.phone?`<span>📞 ${esc(l.phone)}${l.phoneVerified?' ✓':''}</span>`:""}${l.email?`<span>✉</span>`:""}${src?`<span>${src.i} ${esc(L(src))}</span>`:""}${l.compound?`<span>🏛 ${esc(l.compound)}</span>`:""}${l.metaLeadgenId?`<span class="chip" style="background:#E7F0FB;color:#1F5FA8;font-size:10px;padding:1px 6px">Meta</span>`:""}</div></div>
           <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">
             <span class="chip" style="background:${s.c}1A;color:${s.c}">${L(s)}</span>
             ${ov?`<span class="chip chip-overdue" style="font-size:10.5px" title="${esc(ov.hint||"")}">⏳ ${t("rotting")} ${ov.over}${isEn()?"d":"ي"}</span>`:""}
@@ -2848,7 +2957,7 @@
     };
     $("#detailBody").innerHTML=`
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
-        <div><div style="font-size:19px;font-weight:700">${esc(l.name)} ${l.phoneVerified?'<span class="chip" style="background:var(--sage-soft);color:var(--sage);font-size:10.5px">✓ Verified</span>':''}</div>
+        <div><div style="font-size:19px;font-weight:700">${esc(l.name)} ${l.metaLeadgenId?'<span class="chip" style="background:#E7F0FB;color:#1F5FA8;font-size:10.5px">Meta</span>':''} ${l.phoneVerified?'<span class="chip" style="background:var(--sage-soft);color:var(--sage);font-size:10.5px">✓ Verified</span>':''}</div>
           <div class="detail-sub" style="margin-top:6px">${l.email?`<span>✉ ${esc(l.email)}</span>`:""}${srcById(l.source)?`<span>${srcById(l.source).i} ${esc(srcLabel(l))}</span>`:""}</div></div>
         <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">
           <span class="chip" style="background:${s.c}1A;color:${s.c}">${L(s)}${(l.status==="site_visit"&&l.meetingType&&mtById(l.meetingType))?" · "+mtById(l.meetingType).i+" "+L(mtById(l.meetingType)):""}</span>
@@ -3909,9 +4018,10 @@
   kbPriorityEl&&kbPriorityEl.addEventListener("change",renderKanban);
 
   // طي/فتح كروت لوحة المتابعة بسهم (والحالة بتتحفظ على الجهاز)
-  (function(){let st={};try{st=JSON.parse(localStorage.getItem("crm:collapsed")||"{}");}catch(e){}
-    document.querySelectorAll(".collapsible").forEach(c=>{const id=c.dataset.cid;if(st[id])c.classList.add("closed");
-      const h=c.querySelector(".card-h");if(h)h.addEventListener("click",()=>{c.classList.toggle("closed");st[id]=c.classList.contains("closed");try{localStorage.setItem("crm:collapsed",JSON.stringify(st));}catch(e){}});});})();
+  (function(){let st={};try{st=JSON.parse(localStorage.getItem("crm:collapsed2")||"{}");}catch(e){}
+    const DEF_CLOSED=["prio","stale","reeng"];
+    document.querySelectorAll(".collapsible").forEach(c=>{const id=c.dataset.cid;if(st[id]===undefined?DEF_CLOSED.includes(id):st[id])c.classList.add("closed");
+      const h=c.querySelector(".card-h");if(h)h.addEventListener("click",()=>{c.classList.toggle("closed");st[id]=c.classList.contains("closed");try{localStorage.setItem("crm:collapsed2",JSON.stringify(st));}catch(e){}});});})();
   const kbDM=document.getElementById("kbDateMode"),kbDP=document.getElementById("kbDatePreset");
   if(kbDM){kbDM.innerHTML=`<option value="stage">${t("kdStage")}</option><option value="updated">${t("kdUpdated")}</option><option value="received">${t("kdReceived")}</option>`;kbDM.title=t("kdHint");
     kbDP.innerHTML=`<option value="">${t("kdAll")}</option><option value="today">${t("kdToday")}</option><option value="yesterday">${t("kdYesterday")}</option><option value="7">${t("kd7")}</option><option value="30">${t("kd30")}</option><option value="month">${t("kdMonth")}</option><option value="custom">${t("kdCustom")}</option>`;
