@@ -28,3 +28,6 @@ if (r) return r;
 
 ## ملاحظة النشر
 الـ workflow بينشر من `main` بس (بيئة github-pages مسموح فيها main). نسخة التجربة بتتبني من فرع `staging` جوه نفس التشغيل: ادفع على `staging` ثم Run workflow على `main`.
+
+## تركيب الـ Worker (طبقة الأدوات)
+`node worker/build.mjs` بيركّب `worker/dist/worker.js` (الـ Worker الحالي `worker/src/worker.base.js` + مسار `/tool/<name>` + وصلات Firestore). بيتلصق في محرر Cloudflare ويتعمل Deploy. للرجوع: Deployments ← Rollback للنسخة السابقة. الأدوات قراءة فقط، ومحتاجة توكن Firebase ومستند `users/{uid}` فيه role.
