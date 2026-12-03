@@ -7,7 +7,7 @@
 - رقم النسخة ظاهر أسفل الصفحة. على staging: شريط برتقالي في الأعلى، ومفيش إرسال لميتا ولا استيراد ليدز.
 - `worker/`: طبقة الأدوات (قراءة فقط) — **مش منشورة**، محتاجة ربط بالـ Worker الحالي (راجع تحت).
 
-## ترتيب التفعيل (مفيش خطوة بتأثر على الفريق قبل الخطوة 5)
+## ترتيب التفعيل (اتنفّذ كله — الحالة: منشور على الإنتاج 3 ديسمبر 2026)
 1. نشر قواعد Firestore الجديدة (`firestore.rules`) + الفهارس (`firestore.indexes.json`) على **staging** الأول.
 2. إنشاء مشروع Firebase التجريبي وملء `src/config/staging.json`، وإنشاء فرع `staging` من هذا الفرع.
 3. في Settings ← Pages: Source = **GitHub Actions**. (قبل كده الموقع بيتخدم من الفرع. لا تغيّره قبل الدمج في main.)
@@ -25,3 +25,6 @@ const r = await handleToolRequest(request, {verifyToken, firestore, audit});
 if (r) return r;
 ```
 `verifyToken` هي نفس دالة التحقق المستخدمة في `/capi` (لازم ترجّع `{uid, role, name}` من مستند المستخدم)، و`firestore` فيها `getDoc / listCollection / query`.
+
+## ملاحظة النشر
+الـ workflow بينشر من `main` بس (بيئة github-pages مسموح فيها main). نسخة التجربة بتتبني من فرع `staging` جوه نفس التشغيل: ادفع على `staging` ثم Run workflow على `main`.
