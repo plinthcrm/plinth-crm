@@ -1,8 +1,8 @@
 {
-  "apiKey": "FILL_ME",
-  "authDomain": "plinthcrm.github.io",
-  "projectId": "FILL_ME",
-  "storageBucket": "FILL_ME",
-  "messagingSenderId": "FILL_ME",
-  "appId": "FILL_ME"
+  "apiKey": "AIzaSyCInpjb1mvpS0UYLtnCeZNacxhkZFH2jdk",
+  "authDomain": "plinth-crm-staging.firebaseapp.com",
+  "projectId": "plinth-crm-staging",
+  "storageBucket": "plinth-crm-staging.firebasestorage.app",
+  "messagingSenderId": "121960579309",
+  "appId": "1:121960579309:web:c61d71cbc26fd349ec4ce4"
 }
