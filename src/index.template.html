@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plinth + Partners · متابعة العملاء</title>
+<script>
+  // تطبيق الثيم فوراً قبل أي رسم — يمنع "ومضة" الوضع الفاتح عند التحميل
+  try{ document.documentElement.setAttribute("data-theme", localStorage.getItem("crm:theme")||"light"); }catch(e){}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+@@ENV_BLOCK@@
+<style>
+@@CSS@@
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" style="position:fixed;inset:0;z-index:200;background:var(--ivory);display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:32px 28px;width:100%;max-width:360px;box-shadow:var(--shadow-lg)">
+    <div style="text-align:center;margin-bottom:28px">
+      <div style="width:56px;height:56px;border-radius:14px;background:linear-gradient(150deg,var(--clay),var(--clay-deep));display:grid;place-items:center;margin:0 auto 14px;color:#fff;font-weight:700;font-size:20px;box-shadow:0 8px 20px -8px rgba(143,64,35,.6)">P+P</div>
+      <div style="font-size:20px;font-weight:700">PLINTH + PARTNERS</div>
+      <div style="font-size:13px;color:var(--ink-soft);margin-top:4px">سجّل دخول للمتابعة</div>
+    </div>
+    <div class="field"><label>البريد الإلكتروني</label><input id="loginEmail" type="email" placeholder="you@email.com" autocomplete="email"></div>
+    <div class="field"><label>كلمة المرور</label><input id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+    <div id="loginErr" style="color:var(--rose);font-size:13px;margin-bottom:10px;display:none"></div>
+    <button class="btn btn-primary" id="loginBtn" style="width:100%;justify-content:center">دخول</button>
+  </div>
+</div>
+
+<header>
+  <div class="head-in">
+    <img src="data:image/png;base64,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" alt="Plinth + Partners" class="brand-logo">
+    <div class="brand">
+      <span>Leads &amp; Inquiries · متابعة العملاء المحتملين</span>
+    </div>
+    <div class="head-spacer"></div>
+    <button class="icon-btn no-print" id="homeBtn" title="Home / الرئيسية" onclick="mkHome()">🏠</button>
+    <button class="icon-btn no-print" id="langBtn" title="Language / اللغة" onclick="toggleLang()" style="font-weight:700"></button>
+    <button class="icon-btn no-print" id="themeBtn" title="Dark mode / الوضع الداكن" onclick="toggleTheme()">🌙</button>
+    <button class="icon-btn" id="importBtn">⬆ إكسيل</button>
+    <button class="icon-btn" id="backupBtn">💾 نسخة</button>
+    <button class="icon-btn" id="restoreBtn">📂 استرجاع</button>
+    <button class="icon-btn" id="exportBtn">⬇ CSV</button>
+    <button class="icon-btn no-print" id="resetBtn">↺</button>
+    <select id="viewAsSelect" style="display:none;border:1px solid var(--gold);border-radius:9px;padding:6px 8px;font-family:inherit;font-size:12px;background:#FCF3E8;color:#8A6D3B;font-weight:600"></select>
+    <div id="userChip" style="display:none;align-items:center;gap:8px;padding:6px 12px;background:var(--ivory);border:1px solid var(--line);border-radius:10px;font-size:12.5px">
+      <span id="userChipName" style="font-weight:600"></span>
+      <span id="userChipRole" style="color:var(--ink-soft)"></span>
+      <button onclick="doLogout()" id="logoutBtn" style="border:none;background:none;color:var(--rose);cursor:pointer;font-size:13px;padding:0 0 0 4px">خروج</button>
+    </div>
+    <input type="file" id="restoreInput" accept=".json" style="display:none">
+  </div>
+  <nav class="tabs">
+    <button data-tab="dash" class="active">لوحة المتابعة</button>
+    <button data-tab="pipeline" id="pipeTabBtn">الـ Pipeline</button>
+    <button data-tab="leads">العملاء</button>
+    <button data-tab="report">التقرير</button>
+    <button data-tab="users" id="usersTabBtn" style="display:none">👤 المستخدمون<span id="pendingTransferBadge" class="kb-rot" style="display:none;margin-inline-start:6px"></span></button>
+  </nav>
+</header>
+
+<main id="app">
+  <div class="loading" id="loadingState"><div class="spinner"></div>جاري تحميل البيانات…</div>
+
+  <section class="view" id="tab-dash">
+    <div id="scopeBarDash"></div>
+    <div class="kpi-grid" id="kpiGrid"></div>
+    <div class="card collapsible" data-cid="prio">
+      <div class="card-h" id="prioTitleEl">🔥 أولوية المتابعة — مين تتابعه دلوقتي <span class="muted num" id="prioCount" style="font-weight:400;font-size:12px"></span></div>
+      <div class="card-b"><div class="prio" id="prioList" style="max-height:360px;overflow-y:auto"></div></div>
+    </div>
+    <div class="card collapsible" data-cid="stale" id="staleCard" style="display:none;border-color:var(--gold)">
+      <div class="card-h" id="staleTitleEl" style="color:var(--gold)">⚠ بدون تواصل من أكتر من 7 أيام <span class="muted num" id="staleCountEl" style="font-weight:400;font-size:12px"></span></div>
+      <div class="card-b"><div class="prio" id="staleList" style="max-height:240px;overflow-y:auto"></div></div>
+    </div>
+    <div class="card collapsible" data-cid="reeng" id="reengageCard" style="display:none">
+      <div class="card-h" id="reengTitleEl">📣 خطة إعادة التواصل</div>
+      <div class="card-b" id="reengBody"></div>
+    </div>
+    <div class="card collapsible" data-cid="funnel">
+      <div class="card-h" id="pipelineStagesTitle">مراحل العملاء (Pipeline)</div>
+      <div class="card-b"><div class="funnel" id="funnel"></div></div>
+    </div>
+    <div class="card collapsible" data-cid="ownerperf">
+      <div class="card-h" id="ownerPerfTitleEl">أداء الفريق <span class="muted" style="font-weight:400;font-size:12px" id="ownerPerfSub">مين بيتابع مين</span></div>
+      <div class="card-b" id="ownerPerf"></div>
+    </div>
+  </section>
+
+  <section class="view" id="tab-pipeline">
+    <div class="kb-bar no-print">
+      <div class="section-title" style="margin:0" id="kbTitle">الـ Pipeline</div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;color:var(--ink-soft)">
+        <input type="checkbox" id="kbShowClosed" style="width:auto;margin:0"> <span id="kbShowClosedLbl">إظهار المغلقة</span>
+      </label>
+      <select class="filter" id="kbOwner" style="min-width:130px"></select>
+      <select class="filter" id="kbPriority" style="min-width:110px"></select>
+      <select class="filter" id="kbBudget" style="min-width:120px"></select>
+      <select class="filter" id="kbDateMode" style="min-width:150px" title=""></select>
+      <select class="filter" id="kbDatePreset" style="min-width:120px"></select>
+      <span id="kbDateCustom" style="display:none;align-items:center;gap:5px">
+        <input type="date" id="kbDateFrom" class="kb-date"> <span class="muted">→</span> <input type="date" id="kbDateTo" class="kb-date">
+      </span>
+      <button class="btn btn-ghost btn-sm" id="kbDlAll" onclick="kbDownload('all')">⬇ تحميل كل المراحل</button>
+      <span class="muted" style="font-size:11.5px" id="kbHint">اسحب الكارت لمرحلة تانية</span>
+    </div>
+    <div class="kb-wrap"><div class="kb" id="kbBoard"></div></div>
+  </section>
+
+  <section class="view" id="tab-leads">
+    <div class="toolbar">
+      <div class="search"><input type="text" id="searchInput" placeholder="ابحث بالاسم، التليفون، أو الكمباوند…"></div>
+      <select class="filter" id="statusFilter"></select>
+      <select class="filter" id="qualityFilter"></select>
+      <select class="filter" id="budgetFilter"></select>
+      <select class="filter" id="projFilter"></select>
+      <select class="filter" id="ownerFilter"></select>
+      <select class="filter" id="sourceFilter"></select>
+    </div>
+    <div id="leadExtraBar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+      <button class="btn btn-ghost btn-sm" id="outreachBtn" onclick="openOutreach()" style="color:var(--sage);border-color:#B8D9B8">📣 <span id="outreachBtnLbl">رسائل متابعة / تعريف</span></button>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;color:var(--ink-soft)">
+        <input type="checkbox" id="hideTerminalCheck" style="width:auto;margin:0" checked>
+        <span id="hideTerminalLbl">إخفاء الإلغاء والخسارة</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;color:var(--sage)">
+        <input type="checkbox" id="lookalikeCheck" style="width:auto;margin:0">
+        <span id="lookalikeLbl">🎯 المهتمين والمحتملين (Look-alike)</span>
+      </label>
+    </div>
+    <div id="quickChip" style="display:none;margin-bottom:12px"></div>
+    <div class="lead-list" id="leadList"></div>
+  </section>
+
+  <section class="view" id="tab-users">
+    <div class="row"><div class="section-title" id="usersMgmtTitle">إدارة المستخدمين</div>
+      <button class="btn btn-primary btn-sm" onclick="openAddUser()" id="newUserBtn">＋ مستخدم جديد</button></div>
+    <div class="card"><div class="card-b" id="usersList" style="padding-top:8px"></div></div>
+    <div class="card" style="margin-top:18px">
+      <div class="card-h" id="autoBackupTitle" style="color:var(--sage)">💾 النسخ الاحتياطي التلقائي</div>
+      <div class="card-b" id="autoBackupStatus" style="padding-top:8px"></div>
+    </div>
+    <div class="card" style="margin-top:18px" id="pendingTransfersCard">
+      <div class="card-h" id="pendingTransfersTitle" style="color:var(--gold)">⏳ طلبات نقل المسؤولية المعلّقة</div>
+      <div class="card-b" id="pendingTransfersList" style="padding-top:8px"></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div class="card-h" id="auditLogTitle">سجل التعديلات (Audit Log)</div>
+      <div class="card-b" id="auditLog" style="padding-top:8px"></div>
+    </div>
+  </section>
+
+  <section class="view" id="tab-report">
+    <div id="scopeBarRpt"></div>
+    <div class="row no-print">
+      <div class="section-title" id="perfReportTitle">تقرير الأداء</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="rptCustomizeBtn">⚙ <span id="rptCustomizeLbl">تخصيص التقرير</span></button>
+        <button class="btn btn-ghost btn-sm" id="mktExportBtn" style="color:var(--sage);border-color:#B8D9B8">📊 تقرير التسويق (Excel)</button>
+        <button class="btn btn-ghost btn-sm" id="printBtn">🖨 طباعة / PDF</button>
+      </div>
+    </div>
+    <div class="card no-print" style="margin-bottom:18px">
+      <div class="card-b" style="padding-top:14px">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <div class="field" style="margin:0;flex:1;min-width:120px"><label id="rptFromLbl" style="font-size:12px;font-weight:600">من تاريخ</label><input type="date" id="rptFrom"></div>
+          <div class="field" style="margin:0;flex:1;min-width:120px"><label id="rptToLbl" style="font-size:12px;font-weight:600">إلى تاريخ</label><input type="date" id="rptTo"></div>
+          <div class="field" style="margin:0">
+            <label id="rptMonthLbl" style="font-size:12px;font-weight:600">أو اختار شهر</label>
+            <select class="filter" id="rptMonth" style="width:100%"></select>
+          </div>
+          <div class="field" style="margin:0"><label id="rptOwnerLbl" style="font-size:12px;font-weight:600">المسؤول</label><select class="filter" id="rptOwner" style="width:100%"></select></div>
+          <div class="field" style="margin:0"><label id="rptSourceLbl" style="font-size:12px;font-weight:600">المصدر</label><select class="filter" id="rptSource" style="width:100%"></select></div>
+          <button class="btn btn-primary btn-sm" id="rptApply">تطبيق</button>
+          <button class="btn btn-ghost btn-sm" id="rptClear">كل الفترات</button>
+        </div>
+        <div id="rptLabel" class="muted" style="font-size:12.5px;margin-top:10px"></div>
+      </div>
+    </div>
+    <div class="card no-print" id="rptCustomizePanel" style="display:none;margin-bottom:18px">
+      <div class="card-b" style="padding-top:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <select class="filter" id="rptTemplateSelect" style="min-width:180px"></select>
+            <button class="btn btn-ghost btn-sm" id="rptTemplateApplyBtn"><span id="rptApplyTemplateLbl">تطبيق</span></button>
+          </div>
+          <div id="rptSaveTemplateWrap" style="display:none;gap:8px;align-items:center">
+            <input id="rptTemplateName" placeholder="اسم الـ Template" style="min-width:150px">
+            <button class="btn btn-primary btn-sm" id="rptTemplateSaveBtn"><span id="rptSaveTemplateLbl">حفظ كـ Template</span></button>
+          </div>
+        </div>
+        <div id="rptWidgetPicker" style="display:flex;flex-wrap:wrap;gap:10px"></div>
+      </div>
+    </div>
+    <div id="reportBody"></div>
+  </section>
+</main>
+
+<section id="launcher"></section>
+<section id="mkApp"></section>
+<div class="overlay" id="mkFormOv"><div class="modal" style="max-width:640px"><div class="modal-h"><h2 id="mkFormTitle"></h2><button class="x-btn" onclick="document.getElementById('mkFormOv').classList.remove('show')">×</button></div><div class="modal-b" id="mkFormBody"></div></div></div>
+<div class="overlay" id="mkImgOv" style="align-items:center" onclick="this.classList.remove('show')"><img id="mkImg" alt=""></div>
+
+<button class="btn btn-primary fab no-print" id="addFab" style="position:fixed;inset-inline-end:20px;bottom:22px;z-index:25;border-radius:30px;box-shadow:var(--shadow-lg);padding:14px 22px">＋ عميل جديد</button>
+
+<!-- LEAD FORM -->
+<div class="overlay" id="formOverlay">
+  <div class="modal">
+    <div class="modal-h"><h2 id="formTitle">عميل محتمل جديد</h2><button class="x-btn" data-close>×</button></div>
+    <div class="modal-b">
+      <input type="hidden" id="f-id">
+
+      <div class="form-sec">
+        <h4 id="fh-basic">البيانات الأساسية</h4>
+        <div class="field"><label id="fl-name">الاسم / الجهة *</label><input id="f-name" placeholder="اسم العميل أو الشركة"></div>
+        <div class="field"><label id="fl-phone">التليفون الأساسي</label><input id="f-phone" placeholder="+20 / +966">
+          <label style="display:flex;align-items:center;gap:7px;margin-top:8px;font-weight:500;cursor:pointer">
+            <input type="checkbox" id="f-verified" style="width:auto;margin:0"> <span id="fl-verified">الرقم متأكد منه (Verified) ✓</span></label>
+        </div>
+        <div class="field"><label id="fl-phone2">تليفون ثانوي (اختياري)</label><input id="f-phone2" placeholder="+20 / +966"></div>
+        <div class="field"><label id="fl-email">الإيميل (إن وُجد)</label><input id="f-email" type="email" placeholder="client@email.com"></div>
+        <div class="grid2">
+          <div class="field"><label id="fl-owner">المسؤول عن المتابعة</label><select id="f-owner"></select></div>
+          <div class="field"><label id="fl-rdate">تاريخ إرسال العميل</label><input id="f-rdate" type="date"></div>
+        </div>
+        <div class="field"><label id="fl-rtime">وقت الإرسال</label><input id="f-rtime" type="time"></div>
+      </div>
+
+      <div class="form-sec">
+        <h4 id="fh-source">مصدر العميل</h4>
+        <div class="field"><label id="fl-source">المصدر</label><select id="f-source"></select></div>
+        <div class="field" id="campaignWrap" style="display:none">
+          <label id="fl-campaign">الكامبين</label>
+          <select id="f-campaign"></select>
+          <div id="campAdd" style="display:none;margin-top:8px;background:var(--surface2);border:1px solid var(--line);border-radius:11px;padding:10px">
+            <div class="grid3">
+              <div class="field" style="margin:0"><label id="fl-platform">المنصة</label><select id="nc-platform"><option value="IG">Instagram</option><option value="FB">Facebook</option></select></div>
+              <div class="field" style="margin:0"><label>Campaign ID</label><input id="nc-id" placeholder="C-01"></div>
+              <div class="field" style="margin:0"><label id="fl-campname">اسم الكامبين</label><input id="nc-name" placeholder="عرض رمضان"></div>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="ncAddBtn" style="margin-top:8px;width:100%">إضافة الكامبين</button>
+          </div>
+        </div>
+        <div class="grid2" id="adWrap" style="display:none">
+          <div class="field"><label id="fl-adname">اسم الإعلان</label><input id="f-adname" placeholder="Ad name"></div>
+          <div class="field"><label id="fl-adset">المجموعة الإعلانية</label><input id="f-adset" placeholder="Ad set"></div>
+        </div>
+      </div>
+
+      <div class="form-sec">
+        <h4 id="fh-service">الخدمة المطلوبة</h4>
+        <div class="field"><label id="fl-servicetype">نوع الخدمة (اختر واحدة أو أكثر)</label><div class="pills" id="f-services"></div></div>
+      </div>
+
+      <div class="form-sec">
+        <h4 id="fh-project">المشروع</h4>
+        <div class="grid2">
+          <div class="field"><label id="fl-cat">تصنيف المشروع</label><select id="f-cat"></select></div>
+          <div class="field"><label id="fl-sub">نوع المشروع</label><select id="f-sub"></select></div>
+        </div>
+        <div class="grid3">
+          <div class="field"><label id="fl-area">المساحة</label><div style="display:flex;gap:6px"><input id="f-area" type="number" inputmode="numeric" placeholder="0" style="flex:1"><select id="f-area-unit" style="border:1px solid var(--line);border-radius:11px;padding:0 8px;font-family:inherit;font-size:13px;background:var(--paper)"></select></div></div>
+          <div class="field"><label id="fl-location">المدينة / المكان</label><input id="f-location" placeholder="القاهرة / الرياض"></div>
+          <div class="field"><label id="fl-district">اسم المنطقة</label><input id="f-district" placeholder="التجمع / حطين"></div>
+        </div>
+        <div class="field"><label id="fl-compound">اسم الكمباوند</label><input id="f-compound" placeholder="SODIC / Hyde Park…"></div>
+      </div>
+
+      <div class="form-sec">
+        <h4 id="fh-value">القيمة والحالة</h4>
+        <div class="grid2" id="valueFieldsWrap">
+          <div class="field"><label id="fl-value">القيمة التقديرية</label><input id="f-value" type="number" inputmode="numeric" placeholder="0"></div>
+          <div class="field"><label id="fl-currency">العملة</label><select id="f-currency"><option>EGP</option><option>SAR</option><option>USD</option></select></div>
+        </div>
+        <div class="field"><label id="fl-status">الحالة</label><div class="pills" id="f-status-pills"></div><input type="hidden" id="f-status"></div>
+        <div class="field" id="meetingTypeWrap" style="display:none">
+          <label id="fl-meetingtype">نوع اللقاء</label>
+          <div class="pills" id="f-meetingtype-pills"></div><input type="hidden" id="f-meetingtype">
+        </div>
+        <div class="field"><label id="fl-quality">جودة الـ Lead (تقييم تسويقي)</label><div class="pills" id="f-quality-pills"></div><input type="hidden" id="f-quality"></div>
+        <div class="field"><label id="fl-budgetfit">مستوى الميزانية (مهم لتقرير التسويق)</label><select id="f-budgetFit"></select></div>
+        <div class="grid2">
+          <div class="field"><label id="fl-job">وظيفة العميل (اختياري)</label><input id="f-job" placeholder="مثلاً: طبيب، رجل أعمال…"></div>
+          <div class="field"><label id="fl-residence">منطقة سكن العميل (اختياري)</label><input id="f-residence" placeholder="مثلاً: التجمع الخامس"></div>
+        </div>
+        <div class="field"><label id="fFollowupLbl">تاريخ المتابعة القادمة</label><input id="f-followup" type="date"></div>
+        <div class="field" id="cancelReasonWrap" style="display:none">
+          <label id="fl-cancelreason">سبب الإلغاء</label>
+          <select id="f-cancelReason"></select>
+        </div>
+        <div class="field" id="lostReasonWrap" style="display:none">
+          <label id="fl-lostreason">سبب الخسارة</label>
+          <select id="f-lostReason"></select>
+        </div>
+        <div class="grid2">
+          <div class="field"><label id="fl-quotestart">تاريخ بدء عرض السعر</label><input id="f-quotestart" type="date"></div>
+          <div class="field"><label id="fl-quotesubmit">تاريخ تقديم عرض السعر</label><input id="f-quotesubmit" type="date"></div>
+        </div>
+      </div>
+
+      <div class="form-sec">
+        <h4 id="fh-notes">ملفات وملاحظات</h4>
+        <div class="field"><label id="fl-drive">🔗 لينك Drive (ملفات العميل)</label><input id="f-drive" placeholder="https://drive.google.com/…"></div>
+        <div class="field"><label id="fl-pain">Pain Points — احتياجات / مشاكل العميل</label><textarea id="f-pain" placeholder="إيه اللي مأرّقه؟ ميزانية، وقت، تجربة سابقة سيئة…"></textarea></div>
+        <div class="field"><label id="fl-plus">Plus at our company — ميزتنا معاه</label><textarea id="f-plus" placeholder="ليه يختارنا؟ نقطة القوة اللي تكسب العميل ده"></textarea></div>
+        <div class="field" id="firstNoteWrap"><label id="firstNoteLblEl">ملاحظة أولى (اختياري)</label><textarea id="f-note" placeholder="تفاصيل أول تواصل…"></textarea></div>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:8px">
+        <button class="btn btn-primary" id="saveLeadBtn" style="flex:1">حفظ</button>
+        <button class="btn btn-danger" id="deleteLeadBtn" style="display:none">حذف</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL -->
+<div class="overlay" id="detailOverlay">
+  <div class="modal">
+    <div class="modal-h"><h2 id="detailModalTitle">تفاصيل العميل</h2><button class="x-btn" data-close-detail>×</button></div>
+    <div class="modal-b" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- IMPORT -->
+<div class="overlay" id="importOverlay">
+  <div class="modal">
+    <div class="modal-h"><h2>رفع شيت إكسيل</h2><button class="x-btn" data-close-import>×</button></div>
+    <div class="modal-b" id="importBody">
+      <div class="drop" id="dropZone">
+        <div style="font-size:34px;opacity:.5">📄</div>
+        <p style="font-weight:600;margin-top:6px">اختر ملف Excel أو CSV</p>
+        <p class="muted" style="font-size:12.5px;margin-top:4px">هنقرأ أول شيت، وتربط الأعمدة بنفسك قبل الاستيراد</p>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OUTREACH MODAL -->
+<div class="overlay" id="outreachOverlay">
+  <div class="modal" style="max-width:780px">
+    <div class="modal-h"><h2 id="obTitle">📣 رسائل متابعة / تعريف</h2><button class="x-btn" onclick="document.getElementById('outreachOverlay').classList.remove('show')">×</button></div>
+    <div class="modal-b" id="obBody"></div>
+  </div>
+</div>
+
+<div class="overlay" id="obReplyOverlay">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-h"><h2>↩ رد العميل</h2><button class="x-btn" onclick="document.getElementById('obReplyOverlay').classList.remove('show')">×</button></div>
+    <div class="modal-b" id="obRepBody"></div>
+  </div>
+</div>
+
+<div class="overlay" id="waOverlay">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-h"><h2 id="waTitle">💬 واتساب</h2><button class="x-btn" onclick="document.getElementById('waOverlay').classList.remove('show')">×</button></div>
+    <div class="modal-b" id="waBody"></div>
+  </div>
+</div>
+
+<!-- ADD USER MODAL -->
+<div class="overlay" id="addUserOverlay">
+  <div class="modal">
+    <div class="modal-h"><h2 id="addUserModalTitle">مستخدم جديد</h2><button class="x-btn" onclick="document.getElementById('addUserOverlay').classList.remove('show')">×</button></div>
+    <div class="modal-b">
+      <div class="field"><label>الاسم</label><input id="au-name" placeholder="اسم المستخدم"></div>
+      <div class="field"><label>البريد الإلكتروني</label><input id="au-email" type="email" placeholder="user@email.com"></div>
+      <div class="field"><label>كلمة المرور</label><input id="au-pass" type="password" placeholder="8 أحرف على الأقل"></div>
+      <div class="field"><label>الدور</label>
+        <select id="au-role">
+          <option value="sales">Sales — يسجّل ويتابع</option>
+          <option value="marketing">Marketing — تقارير التسويق فقط</option>
+          <option value="viewer">Viewer — عرض فقط</option>
+          <option value="admin">Admin — صلاحيات كاملة</option>
+          <option value="super_admin">Super Admin — صلاحيات فوق الأدمن</option>
+        </select>
+      </div>
+      <div id="auErr" style="color:var(--rose);font-size:13px;margin-bottom:10px;display:none"></div>
+      <button class="btn btn-primary" id="auSaveBtn" style="width:100%;justify-content:center">إنشاء المستخدم</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="mergeOverlay">
+  <div class="modal">
+    <div class="modal-h"><h2 id="mergeModalTitle">دمج عميل مكرّر</h2><button class="x-btn" data-close-merge>×</button></div>
+    <div class="modal-b" id="mergeBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+@@CRM_JS@@
+})();
+
+</script>
+<script>
+@@MK_JS@@
+</script>
+@@VERSION_LABEL@@
+</body>
+</html>

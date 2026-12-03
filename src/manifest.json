@@ -1,0 +1,27 @@
+{
+ "css": [
+  "css/main.css"
+ ],
+ "crm": [
+  "js/core/01-i18n.js",
+  "js/core/02-theme-and-constants.js",
+  "js/core/03-auth-session.js",
+  "js/core/04-storage-audit-stage.js",
+  "js/crm/meta-integration.js",
+  "js/core/05a-leads-store.js",
+  "js/core/05-backup-helpers.js",
+  "js/core/06-events.js",
+  "js/core/07-settings.js",
+  "js/crm/dashboard.js",
+  "js/crm/leads-list-kanban.js",
+  "js/crm/messaging.js",
+  "js/crm/leads-filters-form.js",
+  "js/crm/detail-voice-transfer.js",
+  "js/crm/merge-report.js",
+  "js/crm/import-export.js",
+  "js/crm/nav-users-init.js"
+ ],
+ "marketing": [
+  "js/marketing/mk.js"
+ ]
+}

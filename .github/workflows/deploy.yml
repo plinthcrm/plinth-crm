@@ -1,0 +1,47 @@
+name: build-test-deploy
+# main → الموقع الحقيقي (الجذر) | staging → نسخة التجربة على /staging/ (بقاعدة بيانات تجريبية)
+on:
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - run: node tools/build.mjs
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, path: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build production (main)
+        run: cd main && node tools/build.mjs --out=../_site
+      - name: Build staging (لو الفرع موجود وإعداداته مملية)
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${GITHUB_REPOSITORY}.git" staging >/dev/null 2>&1; then
+            git clone --depth 1 --branch staging "https://github.com/${GITHUB_REPOSITORY}.git" stg
+            if (cd stg && node tools/build.mjs --env=staging --out=../_site/staging); then echo "staging built"; else echo "staging skipped (config not filled?)"; fi
+          else
+            echo "no staging branch yet"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: deployment
+        uses: actions/deploy-pages@v4

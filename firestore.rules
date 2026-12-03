@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuth() { return request.auth != null; }
+    function myRole() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role; }
+    function isSuperAdmin() { return isAuth() && myRole() == 'super_admin'; }
+    function isAdmin() { return isAuth() && myRole() in ['admin','super_admin']; }
+    function isSalesPlus() { return isAuth() && myRole() in ['admin','super_admin','sales']; }
+    function canWriteLeads() { return isAuth() && myRole() in ['admin','super_admin','sales','marketing']; }
+
+    function isMk() { return isSuperAdmin(); }
+    function canReadMkAll() { return isSuperAdmin(); }
+    function mkRead() { return isSuperAdmin(); }
+
+    // Meta Lead Ads (v47)
+    function metaRole() { return isAuth() && myRole() in ['admin','super_admin','marketing']; }
+
+    match /users/{uid} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    match /leads/{doc} {
+      allow read: if isAuth();
+      allow create, update: if canWriteLeads();
+      allow delete: if isAdmin();
+    }
+    match /campaigns/{doc} {
+      allow read: if isAuth();
+      allow write: if canWriteLeads();
+    }
+    match /voices/{doc} {
+      allow read: if isAuth();
+      allow write: if isSalesPlus();
+    }
+
+    match /mk_competitors/{doc} { allow read: if mkRead(); allow create, update: if isMk(); allow delete: if isAdmin(); }
+    match /mk_snapshots/{doc}   { allow read: if mkRead(); allow create, update: if isMk(); allow delete: if isAdmin(); }
+    match /mk_ads/{doc}         { allow read: if mkRead(); allow create, update: if isMk(); allow delete: if isAdmin(); }
+    match /mk_notes/{doc}       { allow read: if mkRead(); allow create, update: if isMk(); allow delete: if isAdmin(); }
+    match /mk_research/{doc}    { allow read: if canReadMkAll(); allow create, update: if isMk(); allow delete: if isAdmin(); }
+    match /mk_experiments/{doc} { allow read: if canReadMkAll(); allow create, update: if isMk(); allow delete: if isAdmin(); }
+
+    // صندوق وارد Meta (الـ Worker بيكتب بـ service account)
+    match /meta_leads_inbox/{id} {
+      allow read, update: if metaRole();
+      allow create, delete: if false;
+    }
+
+    // سجل الأحداث الموحّد (v48): للإضافة فقط — محدش يعدّل ولا يمسح.
+    // الإضافة العادية: باسم المستخدم الحالي وبوقت السيرفر. الترحيل (via=migration): Super Admin بس.
+    match /events/{id} {
+      allow read: if isAuth();
+      allow create: if isAuth() && (
+        (request.resource.data.by.uid == request.auth.uid && request.resource.data.ts == request.time)
+        || (request.resource.data.via == 'migration' && isSuperAdmin())
+      );
+      allow update, delete: if false;
+    }
+
+    match /audit/{doc} {
+      allow read: if isAdmin();
+      allow create: if isAuth();
+      allow delete: if isSuperAdmin();
+    }
+
+    match /backups/{doc} {
+      allow read, write: if isAdmin();
+    }
+
+    match /reportTemplates/{doc} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // إعدادات عامة: analysis = السوبر أدمن بس | materials = أدمن وفوق | list_* (قوائم النظام) = السوبر أدمن
+    match /settings/{doc} {
+      allow read: if isAuth();
+      allow write: if (doc == 'materials') ? isAdmin() : isSuperAdmin();
+    }
+  }
+}
