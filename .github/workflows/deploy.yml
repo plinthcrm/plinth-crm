@@ -1,8 +1,9 @@
 name: build-test-deploy
-# main → الموقع الحقيقي (الجذر) | staging → نسخة التجربة على /staging/ (بقاعدة بيانات تجريبية)
+# النشر بيحصل من main بس (قاعدة حماية بيئة github-pages). نسخة التجربة /staging/ بتتبني من فرع staging جوه نفس التشغيل.
+# لتحديث التجربة: ادفع على staging ثم شغّل الـ workflow يدويًا على main (Run workflow).
 on:
   push:
-    branches: [main, staging]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
