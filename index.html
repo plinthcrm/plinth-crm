@@ -1619,7 +1619,7 @@
 
   /* ===== Meta Lead Ads integration (v47) ===== */
   const WORKER_URL="https://plinth-meta-bridge.plinthandpartners.workers.dev";
-  const CAPI_MAP={new:"Lead",qualified:"QualifiedLead",site_visit:"QualifiedLead",pricing:"QualifiedLead",quoted:"Opportunity",negotiation:"Opportunity",won:"Converted",dead_pool:"Disqualified"};
+  const CAPI_MAP={new:"Lead",qualified:"QualifiedLead",site_visit:"QualifiedLead",pricing:"QualifiedLead",quoted:"Opportunity",negotiation:"Opportunity",won:"Converted",dead_pool:"Disqualified",lost:"Disqualified",cancelled:"Disqualified"};
   let metaPending=[], metaFailed=0, metaBusy=false;
   function metaTs(v){if(!v)return Date.now();if(typeof v==="object"&&v.toMillis)return v.toMillis();const n=Number(v);if(n>0)return n<1e12?n*1000:n;const d=Date.parse(v);return isNaN(d)?Date.now():d;}
   async function capiSend(l,eventName){
@@ -1630,21 +1630,26 @@
       const body={event_name:eventName,leadgen_id:l.metaLeadgenId||undefined,phone:l.phone||undefined,email:l.email||undefined,crm_lead_id:l.id,stage:l.status};
       if(eventName==="Converted"){const v=Number(l.value||0);if(v>0){body.value=v;body.currency=l.currency||"EGP";}}
       const res=await fetch(WORKER_URL+"/capi",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
-      if(!res.ok)return false;
+      if(!res.ok){let tx="";try{tx=await res.text();}catch(_){}try{console.warn("CAPI failed",eventName,res.status,tx);}catch(_){}toast("CAPI ✗ "+eventName+" · "+res.status+(tx?" · "+tx.slice(0,80):""));return false;}
       l.capiSent[eventName]=Date.now();
       try{await db.collection("leads").doc(l.id).update({["capiSent."+eventName]:l.capiSent[eventName]});}catch(e){}
       return true;
-    }catch(e){return false;}
+    }catch(e){try{console.warn("CAPI error",eventName,e);}catch(_){}toast("CAPI ✗ "+eventName+" · "+(e&&e.message||e));return false;}
   }
-  function capiMaybe(l){
+  function capiEvents(l){
+    const ev=[];const e1=CAPI_MAP[l.status];if(e1)ev.push(e1);
+    const q=qTags(l);if(q.includes("interested")||q.includes("potential"))ev.push("QualifiedLead");
+    if(q.includes("not_interested")||q.includes("unsuitable")||q.includes("invalid"))ev.push("Disqualified");
+    return [...new Set(ev)];
+  }
+  async function capiMaybe(l){
     try{
-      if(!l||!(l.metaLeadgenId||l.phone))return;
-      if(Date.now()-(l.stageChangedAt||0)>20000)return;
-      const ev=CAPI_MAP[l.status];if(!ev)return;
-      if(l.capiSent&&l.capiSent[ev])return;
-      if(!l.metaLeadgenId&&!(l.capiSent&&Object.keys(l.capiSent).length))return; // غير ميتا: نبعت فقط لو متابَع قبل كده
-      capiSend(l,ev);
-    }catch(e){}
+      if(!l||!l.metaLeadgenId)return;
+      for(const ev of capiEvents(l)){
+        if(l.capiSent&&l.capiSent[ev])continue;
+        await capiSend(l,ev);
+      }
+    }catch(e){try{console.warn("CAPI",e);}catch(_){}}
   }
   function metaAnswersNote(d){
     const a=d.answers||{};const lines=Object.keys(a).map(k=>cleanText(k)+": "+(Array.isArray(a[k])?a[k].join("، "):a[k]));
