@@ -151,7 +151,8 @@
       leads=snap.docs.map(d=>d.data());
       // sales & marketing cannot see referral leads
       if(!canSeeReferral()) leads=leads.filter(l=>l.source!=="referral");
-      leads.forEach(l=>{evShadow[l.id]=evSnap(l);});
+      // اللقطة المرجعية للأحداث: منحدّثهاش من كتابة محلية لسه معلّقة (evAfterSave هي اللي بتحدّثها بعد الحفظ)، وإلا الفرق يطلع فاضي
+      snap.docs.forEach(d=>{const l=d.data();if(!d.metadata.hasPendingWrites&&(canSeeReferral()||l.source!=="referral"))evShadow[l.id]=evSnap(l);});
       ready=true; $("#loadingState").style.display="none";
       renderAll();
       if($("#detailOverlay").classList.contains("show")&&currentDetailId)renderDetail();

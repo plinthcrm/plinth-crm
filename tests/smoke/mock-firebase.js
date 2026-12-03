@@ -1,17 +1,17 @@
 /* Firebase وهمي في الذاكرة لاختبار تشغيل الصفحة (مش جزء من التطبيق) */
 (function(){
   if(window.firebase&&window.firebase.__mock)return;
-  const store=JSON.parse(JSON.stringify(window.__SEED||{}));const listeners=[];let idc=0;
+  const pending=new Set();const store=JSON.parse(JSON.stringify(window.__SEED||{}));const listeners=[];let idc=0;
   const col=n=>store[n]||(store[n]={});
   const clone=o=>JSON.parse(JSON.stringify(o===undefined?null:o));
   const resolve=o=>{const r={};for(const k in o){const v=o[k];r[k]=(v&&v.__ts)?Date.now():(v&&typeof v==="object"&&!Array.isArray(v))?resolve(v):v;}return r;};
   const setPath=(o,p,v)=>{const ks=p.split(".");let c=o;ks.slice(0,-1).forEach(k=>{c[k]=c[k]||{};c=c[k];});c[ks[ks.length-1]]=v;};
-  const snapOf=(n,f)=>{const docs=Object.keys(col(n)).filter(id=>!f||f(col(n)[id])).map(id=>({id,exists:true,data:()=>clone(col(n)[id]),ref:docRef(n,id)}));return {docs,empty:!docs.length,size:docs.length,forEach:cb=>docs.forEach(cb)};};
+  const snapOf=(n,f)=>{const docs=Object.keys(col(n)).filter(id=>!f||f(col(n)[id])).map(id=>({id,exists:true,data:()=>clone(col(n)[id]),metadata:{hasPendingWrites:pending.has(n+"/"+id)},ref:docRef(n,id)}));return {docs,empty:!docs.length,size:docs.length,forEach:cb=>docs.forEach(cb)};};
   const notify=n=>listeners.filter(l=>l.n===n).forEach(l=>setTimeout(()=>l.cb(snapOf(n,l.f)),0));
   function write(n,id,data,merge){const d=resolve(clone(data));col(n)[id]=merge?Object.assign(col(n)[id]||{},d):d;}
   function upd(n,id,obj){const cur=col(n)[id];if(!cur)throw new Error("not-found");Object.keys(obj).forEach(k=>setPath(cur,k,resolve({x:obj[k]}).x));}
   function docRef(n,id){return {id,path:n+"/"+id,get:async()=>({id,exists:!!col(n)[id],data:()=>clone(col(n)[id])}),
-    set:async(d,o)=>{write(n,id,d,o&&o.merge);notify(n);},update:async o=>{upd(n,id,o);notify(n);},delete:async()=>{delete col(n)[id];notify(n);},
+    set:async(d,o)=>{write(n,id,d,o&&o.merge);pending.add(n+"/"+id);notify(n);await new Promise(r=>setTimeout(r,20));pending.delete(n+"/"+id);},update:async o=>{upd(n,id,o);notify(n);},delete:async()=>{delete col(n)[id];notify(n);},
     onSnapshot:cb=>{setTimeout(()=>cb({id,exists:!!col(n)[id],data:()=>clone(col(n)[id])}),0);return()=>{};}};}
   const query=(n,f)=>({where:(k,op,v)=>query(n,x=>(!f||f(x))&&x[k]===v),orderBy:()=>query(n,f),limit:()=>query(n,f),
     get:async()=>snapOf(n,f),onSnapshot:(cb,err)=>{listeners.push({n,f,cb});setTimeout(()=>cb(snapOf(n,f)),0);return()=>{};}});
