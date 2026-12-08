@@ -12,6 +12,7 @@
   function closeAll(){$("#formOverlay").classList.remove("show");$("#detailOverlay").classList.remove("show");}
   $$('nav.tabs button').forEach(b=>b.onclick=()=>{$$('nav.tabs button').forEach(x=>x.classList.remove("active"));b.classList.add("active");$$('.view').forEach(v=>v.classList.remove("active"));$("#tab-"+b.dataset.tab).classList.add("active");window.scrollTo(0,0);
     if(b.dataset.tab==="pipeline")renderKanban();
+    if(b.dataset.tab==="settings")renderSettingsPanel();
     if(b.dataset.tab==="leads"){
       // تصفير الفلاتر عند الدخول المباشر لتبويب العملاء (مش عبر KPI/quick filter)
       quickFilter=null;

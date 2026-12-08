@@ -111,7 +111,7 @@
     const trueIsSuper=()=>actualRole==="super_admin";
     const adminOnly=["usersTabBtn"];
     adminOnly.forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=trueIsAdmin()?"":"none";});
-    const superOnly=["resetBtn"];
+    const superOnly=["resetBtn","settingsTabBtn"];
     superOnly.forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=trueIsSuper()?"":"none";});
     // super-admin badge
     const chip=$("#userChip"); if(trueIsSuper()&&chip)chip.style.outline="2px solid var(--clay)";

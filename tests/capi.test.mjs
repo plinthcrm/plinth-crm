@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {load} from "./helpers.mjs";
 const qTags=l=>Array.isArray(l.qualityTags)?l.qualityTags:(l.quality?[l.quality]:[]);
-const M=load(["crm/meta-integration.js"],["capiEvents","CAPI_MAP"],{qTags});
+const STATUSES=[{k:"new"},{k:"contacted"},{k:"lost"},{k:"qualified"}];
+const QUALITY=[{k:"interested"},{k:"potential"},{k:"not_interested"}];
+const M=load(["crm/meta-integration.js"],["capiEvents","CAPI_MAP"],{qTags,STATUSES,QUALITY});
 
 test("ربط المراحل بأحداث ميتا", ()=>{
   const m=M.CAPI_MAP;
@@ -26,4 +28,18 @@ test("حالة وجودة بنفس الحدث = حدث واحد بس", ()=>{
 });
 test("مرحلة بدون حدث (contacted) ومن غير جودة = لا شيء", ()=>{
   assert.deepEqual(M.capiEvents({status:"contacted",qualityTags:[]}),[]);
+});
+
+test("ربط مخصّص من الإعدادات (ev) بيغلب الافتراضي", ()=>{
+  STATUSES.find(x=>x.k==="contacted").ev="Opportunity";
+  QUALITY.find(x=>x.k==="interested").ev="";          // فاضي = مفيش إرسال
+  QUALITY.find(x=>x.k==="potential").ev="Converted";
+  assert.deepEqual(M.capiEvents({status:"contacted",qualityTags:["interested"]}),["Opportunity"]);
+  assert.deepEqual(M.capiEvents({status:"contacted",qualityTags:["potential"]}),["Opportunity","Converted"]);
+  delete STATUSES.find(x=>x.k==="contacted").ev;QUALITY.forEach(q=>delete q.ev);
+});
+test("حدث مش في القايمة المسموحة بيتتجاهل", ()=>{
+  STATUSES.find(x=>x.k==="new").ev="Purchase";
+  assert.deepEqual(M.capiEvents({status:"new",qualityTags:[]}),[]);
+  delete STATUSES.find(x=>x.k==="new").ev;
 });

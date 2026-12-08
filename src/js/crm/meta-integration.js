@@ -19,11 +19,16 @@
       return true;
     }catch(e){try{console.warn("CAPI error",eventName,e);}catch(_){}toast("CAPI ✗ "+eventName+" · "+(e&&e.message||e));return false;}
   }
+  // الأحداث المسموحة (نفس قايمة الـ Worker). ربط كل مرحلة/جودة بحدث بيتعدّل من لوحة الإعدادات (الحقل ev)،
+  // ولو الحقل مش موجود بنرجع للقيم الافتراضية اللي كانت مكتوبة في الكود.
+  const META_EVENTS=["Lead","QualifiedLead","Opportunity","Converted","Disqualified"];
+  const QUALITY_EV={interested:"QualifiedLead",potential:"QualifiedLead",not_interested:"Disqualified",unsuitable:"Disqualified",invalid:"Disqualified"};
+  const stageEv=k=>{const st=STATUSES.find(s=>s.k===k);return (st&&st.ev!==undefined)?st.ev:(CAPI_MAP[k]||"");};
+  const qualityEv=k=>{const it=QUALITY.find(x=>x.k===k);return (it&&it.ev!==undefined)?it.ev:(QUALITY_EV[k]||"");};
   function capiEvents(l){
-    const ev=[];const e1=CAPI_MAP[l.status];if(e1)ev.push(e1);
-    const q=qTags(l);if(q.includes("interested")||q.includes("potential"))ev.push("QualifiedLead");
-    if(q.includes("not_interested")||q.includes("unsuitable")||q.includes("invalid"))ev.push("Disqualified");
-    return [...new Set(ev)];
+    const ev=[];const e1=stageEv(l.status);if(e1)ev.push(e1);
+    qTags(l).forEach(q=>{const e=qualityEv(q);if(e)ev.push(e);});
+    return [...new Set(ev)].filter(e=>META_EVENTS.includes(e));
   }
   async function capiMaybe(l){
     try{

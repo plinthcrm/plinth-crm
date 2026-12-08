@@ -66,6 +66,7 @@
     <button data-tab="leads">العملاء</button>
     <button data-tab="report">التقرير</button>
     <button data-tab="users" id="usersTabBtn" style="display:none">👤 المستخدمون<span id="pendingTransferBadge" class="kb-rot" style="display:none;margin-inline-start:6px"></span></button>
+    <button data-tab="settings" id="settingsTabBtn" style="display:none">⚙ الإعدادات</button>
   </nav>
 </header>
 
@@ -159,6 +160,11 @@
       <div class="card-h" id="auditLogTitle">سجل التعديلات (Audit Log)</div>
       <div class="card-b" id="auditLog" style="padding-top:8px"></div>
     </div>
+  </section>
+
+  <section class="view" id="tab-settings">
+    <div class="row"><div class="section-title" id="settingsTitle">⚙ لوحة الإدارة — الإعدادات</div></div>
+    <div id="settingsBody"></div>
   </section>
 
   <section class="view" id="tab-report">

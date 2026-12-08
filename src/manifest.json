@@ -19,6 +19,7 @@
   "js/crm/detail-voice-transfer.js",
   "js/crm/merge-report.js",
   "js/crm/import-export.js",
+  "js/crm/settings-panel.js",
   "js/crm/nav-users-init.js"
  ],
  "marketing": [
