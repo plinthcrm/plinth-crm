@@ -32,19 +32,13 @@
     if(ob.tpl==="custom"){
       const t=(en?ob.cEn:ob.cAr)||"";
       body=t.replace(/\{name\}/g,nm).replace(/\{project\}/g,pr.replace(/^ (about your|بخصوص) /,""));
-    }else if(ob.tpl==="intro"){
-      body=en?`Hello ${nm}, this is Plinth & Partners — an interior design, fit-out and landscape studio with offices in Cairo and Riyadh. We'd love to share our work${pr.replace('about your','relevant to your')}.`
-             :`أهلاً ${nm}، معاك فريق Plinth & Partners — استوديو تصميم داخلي وتنفيذ وتنسيق مواقع في القاهرة والرياض. حبينا نعرّفك بأعمالنا${pr}.`;
-    }else if(ob.tpl==="reengage"){
-      body=en?`Hello ${nm}, this is Plinth & Partners. You reached out to us earlier${pr}. Are you still interested? We'd be happy to share our latest work and arrange the next step.`
-             :`أهلاً ${nm}، معاك فريق Plinth & Partners. كنت تواصلت معانا قبل كده${pr}. لسه مهتم؟ يسعدنا نعرض عليك آخر أعمالنا ونرتّب الخطوة الجاية.`;
     }else{
-      if(["quoted","negotiation","pricing"].includes(st))body=en?`Hello ${nm}, this is Plinth & Partners. I wanted to check that our proposal${pr} reached you and answer any questions. Would a quick call today or tomorrow work?`
-        :`أهلاً ${nm}، معاك فريق Plinth & Partners. حبيت أتأكد إن عرض السعر${pr} وصلك وأجاوب على أي استفسار. تحب نتكلم مكالمة سريعة النهارده أو بكرة؟`;
-      else if(["new","no_answer"].includes(st))body=en?`Hello ${nm}, this is Plinth & Partners. We received your inquiry${pr}. When is a good time for a quick 5-minute call?`
-        :`أهلاً ${nm}، معاك فريق Plinth & Partners. وصلنا طلبك${pr}. إمتى يناسبك نتكلم ٥ دقايق نفهم احتياجك؟`;
-      else body=en?`Hello ${nm}, this is Plinth & Partners. Following up on our earlier conversation${pr} — are you still planning to move forward? Happy to arrange the next step (site visit / proposal).`
-        :`أهلاً ${nm}، معاك فريق Plinth & Partners. كنا اتكلمنا قبل كده${pr} وحبيت أطمّن لو لسه مهتم نكمل. أرتّب لك الخطوة الجاية (معاينة / عرض سعر)؟`;
+      const key=ob.tpl==="intro"||ob.tpl==="reengage"?ob.tpl
+        :(["quoted","negotiation","pricing"].includes(st)?"followup_quote":(["new","no_answer"].includes(st)?"followup_new":"followup_default"));
+      const it=TEMPLATES.find(x=>x.k===key)||TEMPLATES_DEF.find(x=>x.k===key);
+      const raw=(en?it.e:it.t)||(TEMPLATES_DEF.find(x=>x.k===key)[en?"e":"t"]);
+      const rel=en?pr.replace("about your","relevant to your"):pr;
+      body=raw.replace(/\{name\}/g,nm).replace(/\{about\}/g,pr).replace(/\{rel\}/g,rel).replace(/\{project\}/g,pr.replace(/^ (about your|بخصوص) /,""));
     }
     const ms=MATS.items.filter(m=>ob.mats.has(m.id)&&m.url);
     if(ms.length)body+="\n\n"+(en?"Our work:":"نماذج من أعمالنا:")+"\n"+ms.map(m=>"• "+(en?(m.titleEn||m.title):m.title)+": "+m.url).join("\n");

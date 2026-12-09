@@ -2,7 +2,7 @@
      كل قائمة في مستند settings/list_<name> = {items:[...]} . الكود بيدمجها فوق القيم الافتراضية المدمجة:
      التعديل والإضافة مسموحين، لكن أي مفتاح (k) موجود في الافتراضي مبيتمسحش أبداً.
      لو المستند مش موجود أو بايظ، النظام بيشتغل بالقيم المدمجة زي ما هو. */
-  const CFG_LISTS={stages:()=>STATUSES,quality:()=>QUALITY,sources:()=>SOURCES,services:()=>SERVICES,lossReasons:()=>CANCEL_REASONS,budgetFit:()=>BUDGET_FIT};
+  const CFG_LISTS={stages:()=>STATUSES,quality:()=>QUALITY,sources:()=>SOURCES,services:()=>SERVICES,lossReasons:()=>CANCEL_REASONS,budgetFit:()=>BUDGET_FIT,templates:()=>TEMPLATES};
   function cfgMerge(arr,items){
     if(!Array.isArray(items))return false;
     const used=new Set(),out=[];

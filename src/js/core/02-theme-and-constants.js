@@ -214,6 +214,15 @@
     {k:"in",t:"في البدجت",e:"In budget",c:"#3E6F73"},
     {k:"below",t:"تحت البدجت",e:"Below budget",c:"#B08838"},
     {k:"unknown",t:"غير محدد",e:"Unknown",c:"#8A8079"}];
+  // قوالب رسائل المتابعة (واتساب). المتغيرات: {name} الاسم الأول · {about} " بخصوص <المشروع>" (أو فاضي) · {rel} زي about بس بصياغة "relevant to your" في الإنجليزي
+  const TEMPLATES=[
+    {k:"followup_quote",n:"متابعة — عرض سعر/تفاوض",t:"أهلاً {name}، معاك فريق Plinth & Partners. حبيت أتأكد إن عرض السعر{about} وصلك وأجاوب على أي استفسار. تحب نتكلم مكالمة سريعة النهارده أو بكرة؟",e:"Hello {name}, this is Plinth & Partners. I wanted to check that our proposal{about} reached you and answer any questions. Would a quick call today or tomorrow work?"},
+    {k:"followup_new",n:"متابعة — جديد/مردّش",t:"أهلاً {name}، معاك فريق Plinth & Partners. وصلنا طلبك{about}. إمتى يناسبك نتكلم ٥ دقايق نفهم احتياجك؟",e:"Hello {name}, this is Plinth & Partners. We received your inquiry{about}. When is a good time for a quick 5-minute call?"},
+    {k:"followup_default",n:"متابعة — باقي المراحل",t:"أهلاً {name}، معاك فريق Plinth & Partners. كنا اتكلمنا قبل كده{about} وحبيت أطمّن لو لسه مهتم نكمل. أرتّب لك الخطوة الجاية (معاينة / عرض سعر)؟",e:"Hello {name}, this is Plinth & Partners. Following up on our earlier conversation{about} — are you still planning to move forward? Happy to arrange the next step (site visit / proposal)."},
+    {k:"intro",n:"تعريف بالشركة",t:"أهلاً {name}، معاك فريق Plinth & Partners — استوديو تصميم داخلي وتنفيذ وتنسيق مواقع في القاهرة والرياض. حبينا نعرّفك بأعمالنا{about}.",e:"Hello {name}, this is Plinth & Partners — an interior design, fit-out and landscape studio with offices in Cairo and Riyadh. We'd love to share our work{rel}."},
+    {k:"reengage",n:"إعادة تواصل",t:"أهلاً {name}، معاك فريق Plinth & Partners. كنت تواصلت معانا قبل كده{about}. لسه مهتم؟ يسعدنا نعرض عليك آخر أعمالنا ونرتّب الخطوة الجاية.",e:"Hello {name}, this is Plinth & Partners. You reached out to us earlier{about}. Are you still interested? We'd be happy to share our latest work and arrange the next step."}];
+  const TEMPLATES_DEF=JSON.parse(JSON.stringify(TEMPLATES));
+  const TPL_VARS=["name","about","rel","project"];
   const bfById=k=>BUDGET_FIT.find(b=>b.k===k);
   const MEETING_TYPES=[
     {k:"site_visit",t:"معاينة موقع",e:"Site Visit",i:"📍"},

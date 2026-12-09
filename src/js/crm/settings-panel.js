@@ -10,6 +10,7 @@
     services:{ar:"الخدمات",en:"Services",fields:["e"],reorder:true,off:true,add:"label"},
     lossReasons:{ar:"أسباب الخسارة",en:"Loss reasons",fields:["e"],reorder:true,off:true,add:"label"},
     budgetFit:{ar:"ملاءمة الميزانية",en:"Budget fit",fields:["t","e","c"],reorder:true,off:true,add:"key"},
+    templates:{ar:"رسائل واتساب",en:"WhatsApp templates",fields:["t","e"],reorder:false,off:false,add:"none",area:true},
   };
   const ARW=()=>isEn()?" → ":" ← ";
   let stTab="stages", stDraft=null, stDirty=false;
@@ -28,6 +29,15 @@
     const L=ST_LISTS[name],seen=new Set();
     for(const it of items){
       if(!it.k)return STX("عنصر من غير مفتاح","Item without key");
+      if(L.area){
+        for(const f of ["t","e"]){
+          const txt=String(it[f]||"").trim();
+          if(!txt)return STX("نص الرسالة مطلوب (عربي وإنجليزي): ","Message text is required (AR and EN): ")+(it.n||it.k);
+          const bad=(txt.match(/\{[^}]*\}/g)||[]).map(x=>x.slice(1,-1)).filter(x=>!TPL_VARS.includes(x));
+          if(bad.length)return STX("متغير غير معروف {","Unknown variable {")+bad[0]+"} — "+STX("المتاح: ","allowed: ")+TPL_VARS.map(v=>"{"+v+"}").join(" ");
+        }
+        seen.add(it.k);continue;
+      }
       if(seen.has(it.k))return STX("مفتاح مكرر: ","Duplicate key: ")+it.k;seen.add(it.k);
       if(L.fields.includes("t")&&!String(it.t||"").trim())return STX("الاسم بالعربي مطلوب","Arabic name is required");
       if(L.fields.includes("e")&&!String(it.e||"").trim())return STX("الاسم بالإنجليزي مطلوب: ","English name is required: ")+(it.t||it.k);
@@ -46,7 +56,7 @@
     b.forEach((x,i)=>{
       const o=am.get(x.k);
       if(!o){out.push("＋ "+(x.t||x.e||x.k));return;}
-      const ch=[];Object.keys(x).forEach(f=>{if(JSON.stringify(x[f])!==JSON.stringify(o[f]))ch.push(f+": "+(o[f]===undefined?"∅":o[f])+" → "+x[f]);});
+      const ch=[];Object.keys(x).forEach(f=>{if(JSON.stringify(x[f])!==JSON.stringify(o[f]))ch.push(f+": "+String(o[f]===undefined?"∅":o[f]).slice(0,40)+" → "+String(x[f]).slice(0,40));});
       if(ch.length)out.push((x.t||x.e||x.k)+" ("+ch.join("، ")+")");
     });
     if(a.map(x=>x.k).join("|")!==b.filter(x=>am.has(x.k)).map(x=>x.k).join("|"))out.push(STX("تغيير ترتيب","reorder"));
@@ -72,6 +82,10 @@
     const b=document.getElementById("stSaveBtn");if(b)b.disabled=false;
   };
   window.stMove=function(i,d){const a=stDraft.items,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];stDirty=true;renderSettingsPanel();};
+  window.stTplReset=function(i){
+    const it=stDraft.items[i],d=TEMPLATES_DEF.find(x=>x.k===it.k);if(!d)return;
+    it.t=d.t;it.e=d.e;stDirty=true;renderSettingsPanel();
+  };
   window.stAdd=function(){
     const L=ST_LISTS[stTab];let it;
     if(L.add==="label"){
@@ -98,7 +112,14 @@
     catch(e){el.textContent="✗ "+STX("مفيش اتصال بالـ Worker","Cannot reach Worker");}
   };
   function stRow(name,it,i,n){
-    const L=ST_LISTS[name],f=L.fields,inp=(fld,type,w,extra)=>`<input type="${type}" value="${esc(it[fld]==null?"":it[fld])}" ${extra||""} style="width:${w};padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--ink);font-family:inherit" oninput="stSet(${i},'${fld}',this.value)">`;
+    const L=ST_LISTS[name],f=L.fields;
+    if(L.area){
+      const ta=(fld,ph,dir)=>`<textarea rows="3" dir="${dir}" placeholder="${ph}" oninput="stSet(${i},'${fld}',this.value)" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--ink);font-family:inherit;line-height:1.6;resize:vertical">${esc(it[fld]||"")}</textarea>`;
+      return `<div style="padding:12px 0;border-bottom:1px solid var(--line)">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b>${esc(it.n||it.k)}</b><code style="font-size:11px;color:var(--ink-soft)">${esc(it.k)}</code><span style="flex:1"></span><button class="btn btn-sm" onclick="stTplReset(${i})">${STX("رجوع للنص الافتراضي","Restore default")}</button></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px">${ta("t",STX("النص بالعربي","Arabic text"),"rtl")}${ta("e","English text","ltr")}</div></div>`;
+    }
+    const inp=(fld,type,w,extra)=>`<input type="${type}" value="${esc(it[fld]==null?"":it[fld])}" ${extra||""} style="width:${w};padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--ink);font-family:inherit" oninput="stSet(${i},'${fld}',this.value)">`;
     const evSel=f.includes("ev")?`<select class="filter" style="padding:7px 8px;font-size:12.5px" onchange="stSet(${i},'ev',this.value)"><option value="" ${it.ev===""?"selected":""}>${STX("— بدون إرسال —","— none —")}</option>${ST_META_EV.map(x=>`<option ${it.ev===x?"selected":""}>${x}</option>`).join("")}</select>`:"";
     return `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);${it.off?"opacity:.5":""}">
       ${L.reorder?`<span style="display:flex;flex-direction:column;gap:2px"><button class="btn btn-sm" ${i===0?"disabled":""} onclick="stMove(${i},-1)">▲</button><button class="btn btn-sm" ${i===n-1?"disabled":""} onclick="stMove(${i},1)">▼</button></span>`:""}
@@ -128,14 +149,14 @@
 </div></div>`;
     }else{
       const L0=ST_LISTS[stTab],items=stDraft.items;
-      const note=stTab==="stages"?STX("ترتيب المراحل ثابت (بيتحكم فيه منطق التسلسل). تقدر تغيّر الاسم واللون والـ SLA والاحتمال وحدث ميتا. المراحل مبتتوقفش.","Stage order is fixed. You can change names, colours, SLA, probability and Meta event. Stages cannot be deactivated."):
+      const note=stTab==="templates"?STX("المتغيرات المتاحة: {name} الاسم الأول · {about} بيتحوّل لـ \"بخصوص <نوع المشروع>\" (أو بيختفي لو مفيش) · {rel} زيه بس بصياغة تانية في التعريف الإنجليزي · {project} نوع المشروع لوحده. لو سبت نص فاضي مش هيتحفظ.","Variables: {name} first name · {about} becomes \"about your <project>\" (or disappears) · {rel} same, worded for the English intro · {project} project type alone. Empty text can't be saved."):stTab==="stages"?STX("ترتيب المراحل ثابت (بيتحكم فيه منطق التسلسل). تقدر تغيّر الاسم واللون والـ SLA والاحتمال وحدث ميتا. المراحل مبتتوقفش.","Stage order is fixed. You can change names, colours, SLA, probability and Meta event. Stages cannot be deactivated."):
         L0.add==="label"?STX("الاسم العربي هو القيمة المخزّنة في العملاء ومينفعش يتغيّر. تقدر تضيف عناصر جديدة أو توقف القديمة.","The Arabic label is the stored value and can't be changed. You can add or deactivate items."):
         STX("أي عنصر مش محتاجه وقّفه (بيفضل ظاهر في البيانات القديمة).","Deactivate what you don't need; it stays visible on old data.");
       body=`<div class="card"><div class="card-b" style="padding-top:8px"><div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:6px">${note}</div>
         ${items.map((it,i)=>stRow(stTab,it,i,items.length)).join("")}
         <div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap">
           ${L0.add==="label"?`<input id="stNewLabel" placeholder="${STX("الاسم بالعربي (هيتخزن كقيمة ثابتة)","Arabic label (stored as a fixed value)")}" style="padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--ink);min-width:240px">`:""}
-          <button class="btn btn-sm" onclick="stAdd()">＋ ${STX("إضافة","Add")}</button>
+          ${L0.add==="none"?"":`<button class="btn btn-sm" onclick="stAdd()">＋ ${STX("إضافة","Add")}</button>`}
           <span style="flex:1"></span>
           <button class="btn btn-sm" onclick="stReset()">${STX("تراجع","Revert")}</button>
           <button class="btn btn-primary btn-sm" id="stSaveBtn" onclick="stSave()">${STX("حفظ","Save")}</button></div></div></div>`;
