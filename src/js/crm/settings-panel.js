@@ -88,7 +88,7 @@
   };
   window.stTabGo=function(n){
     if(stDirty&&!confirm(STX("فيه تعديلات ما اتحفظتش. تتجاهلها؟","Unsaved changes. Discard them?")))return;
-    stTab=n;stLoad(n);renderSettingsPanel();
+    stTab=n;if(n!=="_sys")stLoad(n);else{stDraft=null;stDirty=false;}renderSettingsPanel();
   };
   window.stHealth=async function(){
     const el=document.getElementById("stHealthOut");if(!el)return;el.textContent="…";
@@ -113,7 +113,7 @@
   function renderSettingsPanel(){
     const box=document.getElementById("settingsBody");if(!box)return;
     if(actualRole!=="super_admin"){box.innerHTML=`<div class="card"><div class="card-b">${STX("للـ Super Admin بس","Super Admin only")}</div></div>`;return;}
-    if(!stDraft||stDraft.name!==stTab)stLoad(stTab);
+    if(stTab!=="_sys"&&(!stDraft||stDraft.name!==stTab))stLoad(stTab);
     const pills=Object.keys(ST_LISTS).map(n=>`<button class="pill ${n===stTab?"on":""}" onclick="stTabGo('${n}')">${STX(ST_LISTS[n].ar,ST_LISTS[n].en)}</button>`).join("")
       +`<button class="pill ${stTab==="_sys"?"on":""}" onclick="stTabGo('_sys')">${STX("التكاملات والنظام","Integrations & system")}</button>`;
     let body="";
