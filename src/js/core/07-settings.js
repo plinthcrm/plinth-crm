@@ -16,13 +16,24 @@
     arr.splice(0,arr.length,...out);
     return true;
   }
+  // طبقة عرض الصلاحيات: إخفاء تابات (pipeline/report) عن أدوار معينة. الافتراضي = الكل ظاهر. Admin وSuper Admin مبيتأثروش أبداً.
+  const PERM_TABS=["pipeline","report"],PERM_ROLES=["sales","marketing","viewer"];
+  let PERMS={tabs:{}};
+  function permSanitize(d){
+    const out={tabs:{}};
+    PERM_TABS.forEach(t=>{out.tabs[t]={};PERM_ROLES.forEach(r=>{const v=d&&d.tabs&&d.tabs[t]&&d.tabs[t][r];if(v===false)out.tabs[t][r]=false;});});
+    return out;
+  }
+  const permTabHidden=(tab,role)=>PERM_ROLES.includes(role)&&!!(PERMS.tabs[tab]&&PERMS.tabs[tab][role]===false);
   async function loadSettings(){
     try{
       const snap=await db.collection("settings").get();let n=0;
       snap.forEach(doc=>{
+        if(doc.id==="permissions"){PERMS=permSanitize(doc.data()||{});n++;return;}
         const m=/^list_(.+)$/.exec(doc.id);if(!m||!CFG_LISTS[m[1]])return;
         const d=doc.data()||{};if(cfgMerge(CFG_LISTS[m[1]](),d.items))n++;
       });
+      try{applyRoleUI();}catch(_){}
       if(n&&ready)renderAll();
     }catch(e){try{console.warn("settings load",e);}catch(_){}}
   }

@@ -13,7 +13,7 @@
     templates:{ar:"رسائل واتساب",en:"WhatsApp templates",fields:["t","e"],reorder:false,off:false,add:"none",area:true},
   };
   const ARW=()=>isEn()?" → ":" ← ";
-  let stTab="stages", stDraft=null, stDirty=false;
+  let stTab="stages", stDraft=null, stDirty=false, stPermDraft=null;
   const stClone=o=>JSON.parse(JSON.stringify(o));
   // الربط الفعلي بحدث ميتا (بنفس منطق الإرسال): قيمة محفوظة، وإلا الافتراضي
   function stEffEv(name,it){
@@ -103,7 +103,28 @@
   };
   window.stTabGo=function(n){
     if(stDirty&&!confirm(STX("فيه تعديلات ما اتحفظتش. تتجاهلها؟","Unsaved changes. Discard them?")))return;
-    stTab=n;if(n!=="_sys")stLoad(n);else{stDraft=null;stDirty=false;}renderSettingsPanel();
+    stTab=n;if(n.charAt(0)!=="_")stLoad(n);else{stDraft=null;stDirty=false;if(n==="_perm")stPermDraft=stClone(permSanitize(PERMS));}renderSettingsPanel();
+  };
+  window.stPermSet=function(tab,role,on){
+    if(!stPermDraft)return;
+    stPermDraft.tabs[tab]=stPermDraft.tabs[tab]||{};
+    if(on)delete stPermDraft.tabs[tab][role];else stPermDraft.tabs[tab][role]=false;
+    stDirty=true;
+  };
+  window.stPermRevert=function(){stPermDraft=null;stDirty=false;renderSettingsPanel();};
+  window.stPermSave=async function(){
+    if(actualRole!=="super_admin"||!stPermDraft)return;
+    const clean=permSanitize(stPermDraft);
+    const before=permSanitize(PERMS);
+    if(JSON.stringify(clean)===JSON.stringify(before)){toast(STX("مفيش تغييرات","No changes"));return;}
+    try{
+      await db.collection("settings").doc("permissions").set({tabs:clean.tabs,schemaVersion:1,updatedAt:Date.now(),by:currentUserName||""});
+      const desc=[];PERM_TABS.forEach(t=>PERM_ROLES.forEach(r=>{const was=(before.tabs[t]||{})[r]===false?"hidden":"shown",now=(clean.tabs[t]||{})[r]===false?"hidden":"shown";if(was!==now)desc.push(t+"/"+r+": "+was+" → "+now);}));
+      PERMS=clean;stDirty=false;
+      logAudit("settings:permissions","","",desc.join(" ؛ "));
+      try{applyRoleUI();}catch(_){}
+      toast("✓ "+STX("اتحفظ","Saved"));renderSettingsPanel();
+    }catch(e){toast(STX("تعذّر الحفظ — ","Save failed — ")+errAr(e));}
   };
   window.stHealth=async function(){
     const el=document.getElementById("stHealthOut");if(!el)return;el.textContent="…";
@@ -136,11 +157,21 @@
   function renderSettingsPanel(){
     const box=document.getElementById("settingsBody");if(!box)return;
     if(actualRole!=="super_admin"){box.innerHTML=`<div class="card"><div class="card-b">${STX("للـ Super Admin بس","Super Admin only")}</div></div>`;return;}
-    if(stTab!=="_sys"&&(!stDraft||stDraft.name!==stTab))stLoad(stTab);
+    if(stTab.charAt(0)!=="_"&&(!stDraft||stDraft.name!==stTab))stLoad(stTab);
     const pills=Object.keys(ST_LISTS).map(n=>`<button class="pill ${n===stTab?"on":""}" onclick="stTabGo('${n}')">${STX(ST_LISTS[n].ar,ST_LISTS[n].en)}</button>`).join("")
+      +`<button class="pill ${stTab==="_perm"?"on":""}" onclick="stTabGo('_perm')">${STX("الصلاحيات","Permissions")}</button>`
       +`<button class="pill ${stTab==="_sys"?"on":""}" onclick="stTabGo('_sys')">${STX("التكاملات والنظام","Integrations & system")}</button>`;
     let body="";
-    if(stTab==="_sys"){
+    if(stTab==="_perm"){
+      if(!stPermDraft)stPermDraft=stClone(permSanitize(PERMS));
+      const tn={pipeline:"Pipeline",report:STX("التقرير","Report")},rn={sales:"Sales",marketing:"Marketing",viewer:"Viewer"};
+      const cell=(t,r)=>`<td style="text-align:center;padding:8px 14px"><input type="checkbox" ${(stPermDraft.tabs[t]||{})[r]===false?"":"checked"} onchange="stPermSet('${t}','${r}',this.checked)"></td>`;
+      body=`<div class="card"><div class="card-b" style="padding-top:8px">
+        <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:10px;line-height:1.8">${STX("بتتحكم في ظهور التابات لكل دور. دي طبقة عرض بس: قواعد Firestore ومنطق الصلاحيات (مين يعدّل، مين يشوف القيمة والإحالات) مبيتغيّروش. لوحة المتابعة والعملاء دايمًا ظاهرين، والأدمن والـ Super Admin بيشوفوا كل حاجة. جرّب النتيجة من \"عرض كـ\" فوق.","Controls which tabs each role sees. A view layer only: Firestore rules and the permission logic (who edits, who sees values and referrals) don't change. Dashboard and Leads always stay visible; Admin and Super Admin always see everything. Preview via \"View as\" at the top.")}</div>
+        <table style="border-collapse:collapse"><thead><tr><th></th>${PERM_ROLES.map(r=>`<th style="padding:8px 14px">${rn[r]}</th>`).join("")}</tr></thead>
+        <tbody>${PERM_TABS.map(t=>`<tr style="border-top:1px solid var(--line)"><td style="padding:8px 14px"><b>${tn[t]}</b></td>${PERM_ROLES.map(r=>cell(t,r)).join("")}</tr>`).join("")}</tbody></table>
+        <div style="display:flex;gap:8px;margin-top:12px"><span style="flex:1"></span><button class="btn btn-sm" onclick="stPermRevert()">${STX("تراجع","Revert")}</button><button class="btn btn-primary btn-sm" onclick="stPermSave()">${STX("حفظ","Save")}</button></div></div></div>`;
+    }else if(stTab==="_sys"){
       body=`<div class="card"><div class="card-h">${STX("ربط ميتا (CAPI)","Meta link (CAPI)")}</div><div class="card-b" style="padding-top:8px;line-height:1.9">
         <div>Worker: <code>${esc(WORKER_URL)}</code> <button class="btn btn-sm" onclick="stHealth()">${STX("فحص","Check")}</button> <span id="stHealthOut"></span></div>
         <div>${STX("البيئة","Environment")}: <b>${esc(ENV)}</b> ${ENV!=="production"?"· "+STX("الإرسال لميتا متوقف في التجربة","Meta sending is off in staging"):""}</div>

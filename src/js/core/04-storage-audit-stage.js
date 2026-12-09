@@ -111,6 +111,13 @@
     const trueIsSuper=()=>actualRole==="super_admin";
     const adminOnly=["usersTabBtn"];
     adminOnly.forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=trueIsAdmin()?"":"none";});
+    // طبقة عرض الصلاحيات (settings/permissions): تابات بتتخبّى عن أدوار معينة. بتتبع الدور الحالي (View As بيعاينها). تابات الأدمن ما بتتخبّاش.
+    [["pipeline","#pipeTabBtn"],["report",'nav.tabs button[data-tab="report"]']].forEach(([tab,sel])=>{
+      const b=document.querySelector(sel);if(!b)return;
+      const hide=permTabHidden(tab,currentRole);
+      b.style.display=hide?"none":"";
+      if(hide){const v=document.getElementById("tab-"+tab);if(v&&v.classList.contains("active")){const d=document.querySelector('nav.tabs button[data-tab="dash"]');if(d)d.click();}}
+    });
     const superOnly=["resetBtn","settingsTabBtn"];
     superOnly.forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=trueIsSuper()?"":"none";});
     // super-admin badge
