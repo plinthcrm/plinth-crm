@@ -44,5 +44,7 @@ jobs:
           fi
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
+      - name: انتظار قصير لاكتمال تسجيل الـ artifact (بيقلّل عطل "No artifacts named github-pages")
+        run: sleep 15
       - id: deployment
         uses: actions/deploy-pages@v4

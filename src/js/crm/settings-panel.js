@@ -93,8 +93,9 @@
   };
   window.stHealth=async function(){
     const el=document.getElementById("stHealthOut");if(!el)return;el.textContent="…";
-    try{const r=await fetch(WORKER_URL+"/health");el.textContent=r.status+" "+(await r.text()).slice(0,80);}
-    catch(e){el.textContent="✗ "+(e&&e.message||e);}
+    // /health على الـ Worker من غير CORS، فبنستخدم no-cors: النجاح = الـ Worker بيرد (مش بنقدر نقرا المحتوى)
+    try{await fetch(WORKER_URL+"/health",{mode:"no-cors",cache:"no-store"});el.textContent="✓ "+STX("الـ Worker شغال ومتاح","Worker is reachable");}
+    catch(e){el.textContent="✗ "+STX("مفيش اتصال بالـ Worker","Cannot reach Worker");}
   };
   function stRow(name,it,i,n){
     const L=ST_LISTS[name],f=L.fields,inp=(fld,type,w,extra)=>`<input type="${type}" value="${esc(it[fld]==null?"":it[fld])}" ${extra||""} style="width:${w};padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--ink);font-family:inherit" oninput="stSet(${i},'${fld}',this.value)">`;
