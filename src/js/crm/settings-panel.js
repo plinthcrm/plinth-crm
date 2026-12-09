@@ -11,6 +11,7 @@
     lossReasons:{ar:"أسباب الخسارة",en:"Loss reasons",fields:["e"],reorder:true,off:true,add:"label"},
     budgetFit:{ar:"ملاءمة الميزانية",en:"Budget fit",fields:["t","e","c"],reorder:true,off:true,add:"key"},
   };
+  const ARW=()=>isEn()?" → ":" ← ";
   let stTab="stages", stDraft=null, stDirty=false;
   const stClone=o=>JSON.parse(JSON.stringify(o));
   // الربط الفعلي بحدث ميتا (بنفس منطق الإرسال): قيمة محفوظة، وإلا الافتراضي
@@ -121,8 +122,8 @@
       body=`<div class="card"><div class="card-h">${STX("ربط ميتا (CAPI)","Meta link (CAPI)")}</div><div class="card-b" style="padding-top:8px;line-height:1.9">
         <div>Worker: <code>${esc(WORKER_URL)}</code> <button class="btn btn-sm" onclick="stHealth()">${STX("فحص","Check")}</button> <span id="stHealthOut"></span></div>
         <div>${STX("البيئة","Environment")}: <b>${esc(ENV)}</b> ${ENV!=="production"?"· "+STX("الإرسال لميتا متوقف في التجربة","Meta sending is off in staging"):""}</div>
-        <div style="margin-top:8px"><b>${STX("المراحل ← الحدث","Stages → event")}</b>: ${STATUSES.map(s=>esc(STX(s.t||s.k,s.e||s.k))+" ← "+(stEffEv("stages",s)||"—")).join(" · ")}</div>
-        <div style="margin-top:6px"><b>${STX("الجودة ← الحدث","Quality → event")}</b>: ${QUALITY.map(s=>esc(STX(s.t||s.k,s.e||s.k))+" ← "+(stEffEv("quality",s)||"—")).join(" · ")}</div>
+        <div style="margin-top:8px"><b>${STX("المراحل ← الحدث","Stages → event")}</b>: ${STATUSES.map(s=>esc(STX(s.t||s.k,s.e||s.k))+ARW()+(stEffEv("stages",s)||"—")).join(" · ")}</div>
+        <div style="margin-top:6px"><b>${STX("الجودة ← الحدث","Quality → event")}</b>: ${QUALITY.map(s=>esc(STX(s.t||s.k,s.e||s.k))+ARW()+(stEffEv("quality",s)||"—")).join(" · ")}</div>
 </div></div>`;
     }else{
       const L0=ST_LISTS[stTab],items=stDraft.items;

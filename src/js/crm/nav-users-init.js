@@ -220,6 +220,8 @@
       set('nav.tabs button[data-tab="leads"]',t("leads"));
       set('nav.tabs button[data-tab="report"]',t("report"));
       set('#usersTabBtn',t("users"));
+      set('#settingsTabBtn',isEn()?"⚙ Settings":"⚙ الإعدادات");
+      set('#settingsTitle',isEn()?"⚙ Admin panel — Settings":"⚙ لوحة الإدارة — الإعدادات");
       set('#langBtn', isEn()?"EN":"AR");
       set('#kbTitle',t("pipeline"));
       set('#kbShowClosedLbl',t("showClosed"));
